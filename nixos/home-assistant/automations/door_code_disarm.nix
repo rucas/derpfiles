@@ -40,6 +40,13 @@ in
       alias = "Door Code Disarms The Alarm";
       description = "Disarm Alarmo when someone unlocks the door with their own keypad code. The code comes from whichever Lock Code Manager slot lldap put them in, so adding, removing or rotating a door code in lldap needs no change here.";
 
+      # The lock reports a keypad unlock about a second after the door contact
+      # reports the door opening, so this disarm always lands after Alarmo has
+      # already reacted: the siren fires before the code is read unless the
+      # Alarmo area's entry delay for the armed mode is greater than zero and
+      # the door's own `use_entry_delay` is still on. Only the front door and
+      # the garage door keep that flag; every other opening is immediate.
+      #
       # Lock Code Manager's own bus event rather than `zwave_js_notification`:
       # it names the user instead of a slot number, so one trigger covers every
       # code, and it survives the lock being re-paired or moved to another
