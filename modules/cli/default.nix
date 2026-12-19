@@ -59,7 +59,10 @@
     pkgs.graphviz
     pkgs.grex
 
-    pkgs.haskellPackages.patat
+    # patat 0.15.2.0 caps pandoc <3.11 (and optparse-applicative <0.19, time <1.13);
+    # nixpkgs moved past those and upstream has no release that builds. Re-add
+    # once a newer patat lands in haskellPackages.
+    # pkgs.haskellPackages.patat
 
     (lib.mkIf pkgs.stdenv.hostPlatform.isLinux pkgs.haveged)
     pkgs.hexyl
