@@ -5,7 +5,7 @@
       enable = true;
       package = pkgs.caddy.withPlugins {
         plugins = [ "github.com/caddy-dns/cloudflare@v0.2.1" ];
-        hash = "sha256-88e3zkffSC9RgOA1OtNKRakrbOxoNA5Kl1u9tFeozI0=";
+        hash = "sha256-VXJHoE2ZCV02PyGP1pSAPvawXEXb0jw/79du6nXQR6U=";
       };
       extraConfig = ''
         (access-log) {
