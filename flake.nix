@@ -160,7 +160,11 @@
             programs = {
               nixfmt.enable = true;
               prettier.enable = true;
-              shfmt.enable = true;
+              shfmt = {
+                enable = true;
+                # treefmt-nix stopped defaulting to `-i 2` (null now means tabs).
+                indent_size = 2;
+              };
               taplo.enable = true;
             };
             # Leave hand-maintained prose docs alone; format data/config only.
