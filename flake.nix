@@ -160,7 +160,11 @@
             programs = {
               nixfmt.enable = true;
               prettier.enable = true;
-              shfmt.enable = true;
+              shfmt = {
+                enable = true;
+                # treefmt-nix stopped defaulting to `-i 2` (null now means tabs).
+                indent_size = 2;
+              };
               taplo.enable = true;
             };
             # Leave hand-maintained prose docs alone; format data/config only.
@@ -250,7 +254,7 @@
             inherit (pkgs) mcp-atlassian yabai;
           }
           // pkgs.lib.optionalAttrs (!isDarwin) {
-            inherit (pkgs) crw;
+            inherit (pkgs) crw donetick;
             # Home Assistant component, called inline by nixos/home-assistant;
             # home-assistant is Linux-only.
             lock-code-manager = pkgs.callPackage ./pkgs/lock-code-manager { };
