@@ -102,7 +102,7 @@ let
   remoteControlWrapper = pkgs.writeShellApplication {
     name = "claude-remote-control";
     text = ''
-      ${lib.concatLines (lib.mapAttrsToList (name: path: ''export ${name}="$(< ${path})"'') secretEnv)}
+      ${lib.concatLines (lib.mapAttrsToList (name: path: ''${name}="$(< ${path})"; export ${name}'') secretEnv)}
       # systemd hands user units a bare PATH; give the sessions' Bash tool the
       # same tools an interactive login on this host has.
       export PATH="${
