@@ -36,6 +36,10 @@
       "os": "ubuntu-latest"
     },
     {
+      "attr": "donetick",
+      "os": "ubuntu-latest"
+    },
+    {
       "attr": "bubble-card",
       "os": "ubuntu-latest"
     },

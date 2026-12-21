@@ -254,7 +254,7 @@
             inherit (pkgs) mcp-atlassian yabai;
           }
           // pkgs.lib.optionalAttrs (!isDarwin) {
-            inherit (pkgs) crw;
+            inherit (pkgs) crw donetick;
             # Home Assistant component, called inline by nixos/home-assistant;
             # home-assistant is Linux-only.
             lock-code-manager = pkgs.callPackage ./pkgs/lock-code-manager { };
