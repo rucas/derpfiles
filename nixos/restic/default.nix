@@ -50,6 +50,7 @@
     enable = true;
     databases = [
       "authelia-rucaslab"
+      "donetick"
       "hass"
       "lldap"
       "outline"
@@ -98,6 +99,9 @@
       "/var/lib/outline"
       "/var/lib/windmill"
       "/var/lib/open-webui"
+      # Donetick chores live in postgres; this is only its local asset store
+      # (chore attachments, profile photos).
+      "/var/lib/donetick"
     ];
 
     exclude = [

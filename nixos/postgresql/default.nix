@@ -17,6 +17,7 @@
     extensions = ps: [ ps.pgvector ];
     ensureDatabases = [
       "authelia-rucaslab"
+      "donetick"
       "hass"
       "lldap"
       "outline"
@@ -25,6 +26,10 @@
     ensureUsers = [
       {
         name = "authelia-rucaslab";
+        ensureDBOwnership = true;
+      }
+      {
+        name = "donetick";
         ensureDBOwnership = true;
       }
       {

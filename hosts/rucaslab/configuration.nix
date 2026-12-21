@@ -37,6 +37,7 @@
     ../../nixos/authelia
     ../../nixos/cloudflared
     ../../nixos/actual-budget
+    ../../nixos/donetick
     ../../nixos/outline
     ../../nixos/windmill
     ../../nixos/sanoid
@@ -227,6 +228,18 @@
     };
     camofox_env = {
       file = ./secrets/camofox_env.age;
+    };
+    # DT_JWT_SECRET and DT_OAUTH2_CLIENT_SECRET; the latter is the plaintext
+    # half of authelia_oidc_donetick_client_secret, so they rotate together.
+    donetick_env = {
+      file = ./secrets/donetick_env.age;
+      owner = "donetick";
+      group = "donetick";
+    };
+    authelia_oidc_donetick_client_secret = {
+      file = ./secrets/authelia_oidc_donetick_client_secret.age;
+      owner = config.services.authelia.instances.rucaslab.user;
+      inherit (config.services.authelia.instances.rucaslab) group;
     };
   };
 

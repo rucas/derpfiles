@@ -95,6 +95,21 @@
         server.endpoints.authz.forward-auth.implementation = "ForwardAuth";
 
         identity_providers.oidc = {
+          # Donetick has no allowed-groups setting of its own — its group
+          # mapping only picks a role and never refuses anyone — so access is
+          # gated here instead. Outer list is OR, inner is AND.
+          authorization_policies.donetick = {
+            default_policy = "deny";
+            rules = [
+              {
+                policy = "one_factor";
+                subject = [
+                  [ "group:donetick" ]
+                  [ "group:donetick-admin" ]
+                ];
+              }
+            ];
+          };
           clients = [
             {
               client_id = "papra";
@@ -190,6 +205,33 @@
               require_pkce = true;
               pkce_challenge_method = "S256";
               authorization_policy = "one_factor";
+            }
+            {
+              client_id = "donetick";
+              client_name = "Donetick";
+              client_secret = "{{ secret \"${config.age.secrets.authelia_oidc_donetick_client_secret.path}\" }}";
+              # Donetick's frontend route; it posts the code to its own backend,
+              # which exchanges it at /api/v1/auth/oauth2/callback. The mobile
+              # apps run the same flow but come back on their deep link, and
+              # send their own redirect_uri along to the exchange.
+              redirect_uris = [
+                "https://chores.rucaslab.com/auth/oauth2"
+                "donetick://auth/oauth2"
+              ];
+              scopes = [
+                "openid"
+                "profile"
+                "email"
+                # Donetick maps these onto circle roles; see oauth2.admin_groups
+                # in nixos/donetick.
+                "groups"
+              ];
+              # Donetick exchanges the code once and then issues its own JWT,
+              # so it never redeems an OIDC refresh token.
+              grant_types = [ "authorization_code" ];
+              response_types = [ "code" ];
+              token_endpoint_auth_method = "client_secret_post";
+              authorization_policy = "donetick";
             }
           ];
         };
