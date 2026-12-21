@@ -7,16 +7,16 @@
 # Upstream's go.mod tracks the newest Go release, ahead of nixpkgs' default.
 buildGoLatestModule (finalAttrs: {
   pname = "buildkite-mcp-server";
-  version = "1.32.0";
+  version = "1.45.0";
 
   src = fetchFromGitHub {
     owner = "buildkite";
     repo = "buildkite-mcp-server";
     tag = "v${finalAttrs.version}";
-    hash = "sha256-tTwnEgqGdG7X1BQ3JFwg5XKbgZdaWUKshgcKBX6EJvE=";
+    hash = "sha256-mIO4GcTmHk4U5w+8AMt2vuBElRS/TOPBJoPdBevjsH4=";
   };
 
-  vendorHash = "sha256-hA8Lkk7W3NdDm/wYV/IW7YvHm6ZtIilxa/6u/8HF+oQ=";
+  vendorHash = "sha256-o3dpNc/kZdfp1oVT3gt6k5QDJ2xktnugHtaDeR1P2nA=";
 
   subPackages = [ "cmd/buildkite-mcp-server" ];
 
