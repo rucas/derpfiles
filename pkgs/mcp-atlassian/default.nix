@@ -211,7 +211,7 @@ let
 in
 buildPythonApplication rec {
   pname = "mcp-atlassian";
-  version = "0.24.6";
+  version = "0.24.10";
   format = "wheel";
 
   src = fetchPypi {
@@ -220,7 +220,7 @@ buildPythonApplication rec {
     format = "wheel";
     dist = "py3";
     python = "py3";
-    hash = "sha256-1RW1O3s/MwyUrGtnW88r3SRN63JfXbV1V1Yn3+B4YHA=";
+    hash = "sha256-I/XCoIw0Rh5hGotyoUcb0+6txXB24DdlZdZFRYYv5TY=";
   };
 
   propagatedBuildInputs = [
