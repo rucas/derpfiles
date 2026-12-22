@@ -7,13 +7,13 @@
 
 buildGoModule (finalAttrs: {
   pname = "chronoctl";
-  version = "1.37.0";
+  version = "1.40.0";
 
   src = fetchFromGitHub {
     owner = "chronosphereio";
     repo = "chronoctl-core";
     tag = "v${finalAttrs.version}";
-    hash = "sha256-+Mwksdf2lteZBkK3XPhC4qXrybw4mDdHeuXeC9Ywnww=";
+    hash = "sha256-Awy4gpBk15skLGbOBJ+p0nH1vh4QufoNPY+ycisrbA8=";
   };
 
   vendorHash = "sha256-ELJCBFfcmVy5HmzKxHsqpqpJODJtLJkEV/z3xkjGWq4=";
