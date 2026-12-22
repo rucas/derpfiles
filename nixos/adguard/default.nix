@@ -120,6 +120,7 @@ in
           "@@||checkip.amazonaws.com^"
           "@@||dynamicdns.park-your-domain.com^"
           "@@||html-load.com^"
+          "@@||app.ecwid.com^"
         ];
       };
     };
