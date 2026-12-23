@@ -16,6 +16,7 @@
     remoteControl = {
       enable = true;
       name = "rucaslab";
+      directory = "/home/lucas/Code";
     };
     # note, commit, and resolve-conflicts are enabled by default
     mcpServers = {
