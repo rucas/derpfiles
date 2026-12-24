@@ -60,6 +60,78 @@ let
       osConfig.services.onepassword-secrets.secretPaths.${name}
     else
       null;
+
+  # Env var → secret name, for each enabled MCP server whose config reads a
+  # `${VAR}`. Entries whose secret this host doesn't define drop out.
+  secretEnv = lib.filterAttrs (_: path: path != null) (
+    lib.mapAttrs (_: getSecretPath) (
+      lib.optionalAttrs cfg.mcpServers.buildkite.enable {
+        BUILDKITE_MCP_TOKEN = "buildkiteMCPToken";
+      }
+      // lib.optionalAttrs cfg.mcpServers.github.enable {
+        GITHUB_MCP_TOKEN = "githubMCPToken";
+      }
+      // lib.optionalAttrs cfg.mcpServers.rollbar.enable {
+        ROLLBAR_MCP_TOKEN = "rollbarMCPToken";
+      }
+      // lib.optionalAttrs cfg.mcpServers.jira.enable {
+        JIRA_MCP_TOKEN = "jiraMCPToken";
+        JIRA_MCP_URL = "jiraMCPUrl";
+        JIRA_MCP_USERNAME = "jiraMCPUsername";
+      }
+      // lib.optionalAttrs cfg.mcpServers.chronosphere.enable {
+        CHRONOSPHERE_ORG_NAME = "chronosphereMcpOrgName";
+        CHRONOSPHERE_MCP_TOKEN = "chronosphereMcpToken";
+      }
+      // lib.optionalAttrs cfg.mcpServers.homeAssistant.enable {
+        HA_MCP_TOKEN = "homeAssistantMCPToken";
+      }
+      // lib.optionalAttrs cfg.mcpServers.snowflake.enable {
+        SNOWFLAKE_MCP_ACCOUNT = "snowflakeMcpAccount";
+        SNOWFLAKE_MCP_USER = "snowflakeMcpUser";
+        SNOWFLAKE_MCP_PASSWORD = "snowflakeMcpPassword";
+      }
+      // lib.optionalAttrs cfg.mcpServers.temporal.enable {
+        TEMPORAL_MCP_TOKEN = "temporalMcpToken";
+      }
+    )
+  );
+
+  rcCfg = cfg.remoteControl;
+
+  remoteControlWrapper = pkgs.writeShellApplication {
+    name = "claude-remote-control";
+    text = ''
+      ${lib.concatLines (
+        lib.mapAttrsToList (name: path: ''${name}="$(< ${path})"; export ${name}'') secretEnv
+      )}
+      # systemd hands user units a bare PATH; give the sessions' Bash tool the
+      # same tools an interactive login on this host has.
+      export PATH="${
+        lib.concatStringsSep ":" [
+          "${config.home.profileDirectory}/bin"
+          "/run/wrappers/bin"
+          "/etc/profiles/per-user/${config.home.username}/bin"
+          "/run/current-system/sw/bin"
+        ]
+      }:$PATH"
+      mkdir -p ${lib.escapeShellArg rcCfg.directory}
+      cd ${lib.escapeShellArg rcCfg.directory}
+      exec ${lib.getExe config.programs.claude-code.finalPackage} remote-control ${
+        lib.escapeShellArgs (
+          lib.optionals (rcCfg.name != null) [
+            "--name"
+            rcCfg.name
+          ]
+          ++ lib.optionals (rcCfg.permissionMode != null) [
+            "--permission-mode"
+            rcCfg.permissionMode
+          ]
+          ++ rcCfg.extraArgs
+        )
+      }
+    '';
+  };
 in
 {
   options.programs.claude-code-custom = {
@@ -161,6 +233,44 @@ in
           "html-css"
         ];
         description = "List of LSP plugin names to enable (e.g. [\"pyright\" \"typescript\" \"gopls\"])";
+      };
+    };
+
+    remoteControl = {
+      enable = lib.mkEnableOption "a systemd user service running `claude remote-control`, so Claude in the cloud can work on this host";
+      directory = lib.mkOption {
+        type = lib.types.str;
+        default = "${config.home.homeDirectory}/claude";
+        defaultText = lib.literalExpression ''"''${config.home.homeDirectory}/claude"'';
+        description = "Folder Remote Control serves; created if missing. Must not be the home directory itself, which cloud sessions refuse to attach.";
+      };
+      name = lib.mkOption {
+        type = lib.types.nullOr lib.types.str;
+        default = null;
+        description = "Session name shown in claude.ai/code. Null uses the hostname-prefixed default.";
+      };
+      permissionMode = lib.mkOption {
+        type = lib.types.nullOr (
+          lib.types.enum [
+            "acceptEdits"
+            "auto"
+            "bypassPermissions"
+            "default"
+            "dontAsk"
+            "plan"
+          ]
+        );
+        default = null;
+        description = "Permission mode for sessions it starts. Null follows settings.json.";
+      };
+      extraArgs = lib.mkOption {
+        type = lib.types.listOf lib.types.str;
+        default = [ ];
+        example = [
+          "--spawn"
+          "worktree"
+        ];
+        description = "Extra arguments for `claude remote-control`.";
       };
     };
 
@@ -498,51 +608,32 @@ in
     # a file: `git add -p` is interactive, so an agent cannot drive it.
     home.packages = lib.optional cfg.commands.commit.enable pkgs.git-surgeon;
 
-    # Session variables (only if osConfig secrets available)
-    home.sessionVariables = lib.mkMerge [
-      (lib.mkIf (cfg.mcpServers.buildkite.enable && getSecretPath "buildkiteMCPToken" != null) {
-        BUILDKITE_MCP_TOKEN = "$(cat ${getSecretPath "buildkiteMCPToken"})";
-      })
-      (lib.mkIf (cfg.mcpServers.github.enable && getSecretPath "githubMCPToken" != null) {
-        GITHUB_MCP_TOKEN = "$(cat ${getSecretPath "githubMCPToken"})";
-      })
-      (lib.mkIf (cfg.mcpServers.rollbar.enable && getSecretPath "rollbarMCPToken" != null) {
-        ROLLBAR_MCP_TOKEN = "$(cat ${getSecretPath "rollbarMCPToken"})";
-      })
-      (lib.mkIf cfg.mcpServers.jira.enable {
-        JIRA_MCP_TOKEN = lib.mkIf (
-          getSecretPath "jiraMCPToken" != null
-        ) "$(cat ${getSecretPath "jiraMCPToken"})";
-        JIRA_MCP_URL = lib.mkIf (getSecretPath "jiraMCPUrl" != null) "$(cat ${getSecretPath "jiraMCPUrl"})";
-        JIRA_MCP_USERNAME = lib.mkIf (
-          getSecretPath "jiraMCPUsername" != null
-        ) "$(cat ${getSecretPath "jiraMCPUsername"})";
-      })
-      (lib.mkIf cfg.mcpServers.chronosphere.enable {
-        CHRONOSPHERE_ORG_NAME = lib.mkIf (
-          getSecretPath "chronosphereMcpOrgName" != null
-        ) "$(cat ${getSecretPath "chronosphereMcpOrgName"})";
-        CHRONOSPHERE_MCP_TOKEN = lib.mkIf (
-          getSecretPath "chronosphereMcpToken" != null
-        ) "$(cat ${getSecretPath "chronosphereMcpToken"})";
-      })
-      (lib.mkIf (cfg.mcpServers.homeAssistant.enable && getSecretPath "homeAssistantMCPToken" != null) {
-        HA_MCP_TOKEN = "$(cat ${getSecretPath "homeAssistantMCPToken"})";
-      })
-      (lib.mkIf cfg.mcpServers.snowflake.enable {
-        SNOWFLAKE_MCP_ACCOUNT = lib.mkIf (
-          getSecretPath "snowflakeMcpAccount" != null
-        ) "$(cat ${getSecretPath "snowflakeMcpAccount"})";
-        SNOWFLAKE_MCP_USER = lib.mkIf (
-          getSecretPath "snowflakeMcpUser" != null
-        ) "$(cat ${getSecretPath "snowflakeMcpUser"})";
-        SNOWFLAKE_MCP_PASSWORD = lib.mkIf (
-          getSecretPath "snowflakeMcpPassword" != null
-        ) "$(cat ${getSecretPath "snowflakeMcpPassword"})";
-      })
-      (lib.mkIf (cfg.mcpServers.temporal.enable && getSecretPath "temporalMcpToken" != null) {
-        TEMPORAL_MCP_TOKEN = "$(cat ${getSecretPath "temporalMcpToken"})";
-      })
+    # MCP secrets reach interactive shells through the profile, but a systemd
+    # unit never sources it, so the remote-control wrapper exports the same set.
+    home.sessionVariables = lib.mapAttrs (_: path: "$(cat ${path})") secretEnv;
+
+    assertions = [
+      {
+        assertion = !cfg.remoteControl.enable || pkgs.stdenv.hostPlatform.isLinux;
+        message = "programs.claude-code-custom.remoteControl runs as a systemd user service and is Linux-only";
+      }
     ];
+
+    # Keep a Remote Control session open from this machine so Claude in the
+    # cloud (claude.ai/code, the mobile app, cloud sessions) can drive it with
+    # this host's network, tailnet included, and its MCP servers.
+    systemd.user.services.claude-remote-control = lib.mkIf cfg.remoteControl.enable {
+      Unit = {
+        Description = "Claude Code Remote Control";
+        After = [ "network-online.target" ];
+        Wants = [ "network-online.target" ];
+      };
+      Service = {
+        ExecStart = lib.getExe remoteControlWrapper;
+        Restart = "always";
+        RestartSec = 30;
+      };
+      Install.WantedBy = [ "default.target" ];
+    };
   };
 }

@@ -500,6 +500,9 @@
           "wheel"
         ];
         shell = pkgs.zsh;
+        # Start user services at boot, not first login: claude-remote-control
+        # has to be up for Claude in the cloud to reach this host.
+        linger = true;
       };
     };
     groups = {

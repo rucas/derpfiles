@@ -13,6 +13,11 @@
     model = "claude-opus-5";
     plugins.adhd.enable = true;
     plugins.ponytail.enable = true;
+    remoteControl = {
+      enable = true;
+      name = "rucaslab";
+      directory = "/home/lucas/Code";
+    };
     # note, commit, and resolve-conflicts are enabled by default
     mcpServers = {
       fetch.enable = true;
