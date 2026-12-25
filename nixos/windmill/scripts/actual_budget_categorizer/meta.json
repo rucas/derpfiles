@@ -29,7 +29,7 @@
       "ollama_model": {
         "type": "string",
         "description": "Ollama model name to use for categorization",
-        "default": "qwen2.5:7b"
+        "default": "qwen3.5:4b"
       },
       "account_name": {
         "type": "string",

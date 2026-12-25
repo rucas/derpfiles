@@ -80,7 +80,14 @@ writeShellApplication {
       if [ -n "$existing" ]; then
         existing_hash=$(echo "$existing" | jq -r '.hash')
         existing_content=$(echo "$existing" | jq -r '.content')
-        if [ "$existing_content" = "$content" ]; then
+        # meta.json changes, such as an input's default, need a new version too
+        if [ "$existing_content" = "$content" ] \
+          && echo "$existing" | jq -e --slurpfile meta "$meta" '
+            $meta[0] as $m
+            | (.summary // "") == ($m.summary // "")
+            and (.description // "") == ($m.description // "")
+            and ($m.schema == null or .schema == $m.schema)
+          ' > /dev/null; then
           echo "SKIP: $path (unchanged)"
           sync_schedule "$meta" "$path"
           continue

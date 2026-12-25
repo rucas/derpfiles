@@ -5,7 +5,7 @@ const result = await main(
   process.env.ACTUAL_PASSWORD ?? "",
   process.env.BUDGET_SYNC_ID ?? "",
   process.env.OLLAMA_URL ?? "http://localhost:11434",
-  process.env.OLLAMA_MODEL ?? "qwen2.5:7b",
+  process.env.OLLAMA_MODEL ?? "qwen3.5:4b",
   process.env.ACCOUNT_NAME ?? "",
   Number(process.env.LOOKBACK_DAYS ?? "90"),
   process.env.DRY_RUN === "true",
