@@ -5,6 +5,8 @@
     package = pkgs.ollama-vulkan;
     loadModels = [
       "qwen2.5:7b"
+      "qwen3.5:4b"
+      "granite4:tiny-h"
       # Open WebUI's RAG embedding model — keeps SentenceTransformers out of
       # the web workers
       "nomic-embed-text"
@@ -15,6 +17,7 @@
       # Chat and embedding models together, so RAG doesn't evict the chat model
       OLLAMA_MAX_LOADED_MODELS = "2";
       OLLAMA_NUM_PARALLEL = "2";
+      OLLAMA_KEEP_ALIVE = "1h";
       # The default jumps to 32768 once the iGPU's shared RAM counts as VRAM
       OLLAMA_CONTEXT_LENGTH = "8192";
     };
