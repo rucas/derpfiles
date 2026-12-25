@@ -22,7 +22,10 @@
 
   services.caddy.virtualHosts."ollama.rucaslab.com" = {
     extraConfig = ''
-      reverse_proxy :11434
+      # Ollama answers 403 to any Host that isn't local
+      reverse_proxy :11434 {
+        header_up Host localhost:11434
+      }
       encode zstd gzip
       tls {
         dns cloudflare {$CLOUDFLARE_API_TOKEN}
