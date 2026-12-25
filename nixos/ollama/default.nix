@@ -10,9 +10,13 @@
       "nomic-embed-text"
     ];
     environmentVariables = {
-      OLLAMA_MAX_LOADED_MODELS = "1";
+      # Ollama skips integrated GPUs unless told otherwise
+      OLLAMA_IGPU_ENABLE = "1";
+      # Chat and embedding models together, so RAG doesn't evict the chat model
+      OLLAMA_MAX_LOADED_MODELS = "2";
       OLLAMA_NUM_PARALLEL = "2";
-      GGML_VK_DISABLE_INTEGER_DOT_PRODUCT = "1";
+      # The default jumps to 32768 once the iGPU's shared RAM counts as VRAM
+      OLLAMA_CONTEXT_LENGTH = "8192";
     };
   };
 
