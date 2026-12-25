@@ -104,6 +104,19 @@ rec {
     diningWindowB = "binary_sensor.strips_guard_700_window_door_is_open_4";
   };
 
+  # The `_2` ids are the Backyard camera; the same ids without the suffix are the
+  # Sheds camera, an identical G5 Turret Ultra that sees only the side yard.
+  backyard = {
+    motion = "binary_sensor.g5_turret_ultra_motion_2";
+
+    # Stays "on" with the spotlight lit, so it is safe to gate the spotlight on.
+    # It does flap for a few seconds at a time around dawn and dusk.
+    isDark = "binary_sensor.g5_turret_ultra_is_dark_2";
+
+    # A Caséta wall switch, so a `switch` and not a `light`: no dimming.
+    spotlight = "switch.exterior_spotlight";
+  };
+
   dishwasher = {
     needsRunning = "input_boolean.dishwasher_needs_running";
     topic = "zigbee2mqtt/Dishwasher Button";

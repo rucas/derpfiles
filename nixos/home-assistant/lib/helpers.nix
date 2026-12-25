@@ -101,11 +101,16 @@ rec {
 
   conditions = {
     state =
-      { entity_id, state }:
+      {
+        entity_id,
+        state,
+        for_duration ? null,
+      }:
       {
         condition = "state";
         inherit entity_id state;
-      };
+      }
+      // lib.optionalAttrs (for_duration != null) { for = for_duration; };
 
     numericState =
       {
