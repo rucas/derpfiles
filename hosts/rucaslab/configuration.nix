@@ -458,7 +458,7 @@
       environment = {
         HOME = "/var/lib/windmill-worker";
         PLAYWRIGHT_BROWSERS_PATH = "${pkgs.playwright-driver.browsers}";
-        WHITELIST_ENVS = "PLAYWRIGHT_BROWSERS_PATH,CATEGORIZER_APP,SYNC_APP,DOOR_CODE_SYNC";
+        WHITELIST_ENVS = "PLAYWRIGHT_BROWSERS_PATH,CATEGORIZER_APP,SYNC_APP,DOOR_CODE_SYNC,PAPRA_SCAN_RENAME";
       };
       serviceConfig = {
         DynamicUser = pkgs.lib.mkForce false;

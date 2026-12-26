@@ -1,0 +1,279 @@
+"""Give scanned documents in Papra a real name, chosen by a local Ollama model.
+
+    {DATE}_{ISSUER}_{TYPE}_{PERSON}.pdf     2025_ACME_W2_ALEX.pdf
+                                            2025-01-31_ACME_INVOICE_ALEX.pdf
+
+DATE is a bare year for documents about a whole year (tax forms) and a full
+date otherwise. PERSON is one of the organization's tags, so tag each household
+member by first name. A part the document does not state is left out.
+
+Only documents still carrying the name the scanner gave them are renamed, so a
+renamed document, by this script or by hand, is never picked up again. Papra
+keeps the scanner's name as the document's original name.
+
+A scan whose text is missing or noise, usually because the page is sideways, is
+tagged needs-ocr instead. Tagged scans are left alone until the tag is removed.
+
+The last stdout line is a JSON summary, which Windmill keeps as the job result.
+"""
+
+import argparse
+import datetime
+import json
+import re
+import sys
+import unicodedata
+import urllib.request
+
+SCAN_NAME_RE = re.compile(
+    r"^(Estimate_\d{8}_\d{6}_\d+|\d{4}-\d{2}-\d{2}_scan.*)\.pdf$", re.IGNORECASE
+)
+# The first page or two identify a document, and this fits Ollama's 8192 tokens
+MAX_CONTENT_CHARS = 6000
+MAX_PART_CHARS = 40
+
+OCR_TAG = {
+    "name": "needs-ocr",
+    "color": "#D65D0E",
+    "description": "Set by a script on scans whose text is unreadable. Never choose this tag.",
+}
+# Share of the text that is in real words. Measured on this archive's scans,
+# sideways pages reach 0.27 at most and readable ones start at 0.39.
+MIN_READABLE = 0.3
+# Papra extracts text after adding a document, so give it time before judging
+EXTRACTION_GRACE = datetime.timedelta(hours=1)
+
+SYSTEM_PROMPT = """You file scanned household documents. The text comes from OCR and may contain errors. Reply with a JSON object:
+
+- "issuer": the company, agency or clinic that issued the document, as the 1 to 3 word name people call it by. Leave out legal suffixes, departments and descriptions of the business. Empty if unclear.
+- "type": what kind of document it is, in 1 to 4 words, such as a form number, receipt, invoice, statement, notice, certificate or policy. Do not repeat the issuer, person or date. Empty if you cannot tell.
+- "person": the household member or pet the document is about. Only pick a first name. Empty if none fits.
+- "date": for a tax form or other document covering a whole year, that year as YYYY. Otherwise the date the document was issued, or of the purchase or visit, as YYYY-MM-DD. Never a birth date, due date or expiry date. Empty if none is given.
+"""
+
+
+def read_secret(path):
+    with open(path, encoding="utf-8") as f:
+        return f.read().strip()
+
+
+def http_json(url, body=None, token=None, method=None, timeout=30):
+    headers = {"Content-Type": "application/json"}
+    if token:
+        headers["Authorization"] = f"Bearer {token}"
+    data = None if body is None else json.dumps(body).encode()
+    req = urllib.request.Request(url, data=data, headers=headers, method=method)
+    with urllib.request.urlopen(req, timeout=timeout) as resp:
+        return None if resp.status == 204 else json.load(resp)
+
+
+def list_documents(docs_url, token):
+    documents = []
+    while True:
+        page = http_json(
+            f"{docs_url}?pageSize=100&pageIndex={len(documents) // 100}", token=token
+        )
+        documents += page["documents"]
+        if len(page["documents"]) < 100:
+            return documents
+
+
+def is_readable(content):
+    tokens = content.split()
+    real = [t for t in tokens if re.fullmatch(r"[A-Za-z]{4,}[.,:;)]?", t)]
+    return len("".join(real)) > MIN_READABLE * len("".join(tokens))
+
+
+def ask_ollama(url, model, content, people):
+    text = {"type": "string"}
+    # An enum, so OCR misspellings and store clerks can't end up as the person
+    properties = {
+        "issuer": text,
+        "type": text,
+        "person": {"type": "string", "enum": ["", *people]},
+        "date": text,
+    }
+    reply = http_json(
+        f"{url}/api/chat",
+        {
+            "model": model,
+            "messages": [
+                {"role": "system", "content": SYSTEM_PROMPT},
+                {"role": "user", "content": content[:MAX_CONTENT_CHARS]},
+            ],
+            "stream": False,
+            "think": False,
+            "format": {
+                "type": "object",
+                "properties": properties,
+                "required": list(properties),
+            },
+            "options": {"temperature": 0},
+        },
+        timeout=300,
+    )
+    return json.loads(reply["message"]["content"])
+
+
+def words(value):
+    ascii_value = unicodedata.normalize("NFKD", value).encode("ascii", "ignore").decode()
+    return re.findall(r"[A-Z0-9]+", ascii_value.replace("'", "").upper())
+
+
+def clean_part(value):
+    part = "_".join(words(value))
+    if len(part) > MAX_PART_CHARS:
+        part = part[: MAX_PART_CHARS + 1].rpartition("_")[0]
+    return part
+
+
+def clean_issuer(value, content):
+    """The issuer if any real word of it is in the document, else empty."""
+    found = {w for w in words(value) if len(w) > 2} & set(words(content))
+    return clean_part(value) if found else ""
+
+
+def people_in(tags, content):
+    """The tags that appear in the document as a capitalised word."""
+    return [
+        t
+        for t in tags
+        if re.search(rf"\b({re.escape(t.capitalize())}|{re.escape(t.upper())})\b", content)
+    ]
+
+
+def clean_date(value, content):
+    """The date if it is real, past and its year is in the document, else empty."""
+    value = value.strip()
+    if not re.fullmatch(r"\d{4}(-\d{2}-\d{2})?", value):
+        return ""
+    if not re.search(rf"{value[:4]}|\d[/.-]{value[2:4]}\b", content):
+        return ""
+    try:
+        date = datetime.date.fromisoformat(value if len(value) > 4 else f"{value}-01-01")
+    except ValueError:
+        return ""
+    return value if date <= datetime.date.today() else ""
+
+
+def build_name(fields, content):
+    """The file name for the model's answer, or None if it says too little."""
+    doc_type = clean_part(fields["type"])
+    date = clean_date(fields["date"], content)
+    issuer = clean_issuer(fields["issuer"], content)
+    person = clean_part(fields["person"])
+    if not doc_type or not (issuer or person):
+        return None
+    return "_".join(filter(None, [date, issuer, doc_type, person])) + ".pdf"
+
+
+def self_check():
+    def name(issuer, doc_type, person, date, content="ACME Joe’s Café 2025 2026"):
+        fields = {"issuer": issuer, "type": doc_type, "person": person, "date": date}
+        return build_name(fields, content)
+
+    assert name("Acme", "W2", "Alex", "2025") == "2025_ACME_W2_ALEX.pdf"
+    assert name("Joe's Café", "Receipt", "", "2026-04-17") == "2026-04-17_JOES_CAFE_RECEIPT.pdf"
+    assert name("Acme", "../W2/", "", "2026-02-30") == "ACME_W2.pdf"
+    assert name("Acme", "W2", "", "2019") == "ACME_W2.pdf"
+    assert name("Acme", "Bill", "", "2024-08-04", "acme 8/4/24") == "2024-08-04_ACME_BILL.pdf"
+    assert name("Acme", "Bill", "", "2999-01-01", "acme 2999") == "ACME_BILL.pdf"
+    assert name("USDA", "Form", "Alex", "2025", "~ 2025 x*") == "2025_FORM_ALEX.pdf"
+    assert name("USDA", "Form", "", "2025", "~ 2025 x*") is None
+    assert clean_part("report " * 9) == "REPORT_REPORT_REPORT_REPORT_REPORT"
+    assert people_in(["alex", "work", "IVF"], "ALEX went to work") == ["alex"]
+    assert name("Acme", "", "Alex", "2025") is None
+    assert name("", "Letter", "", "2025") is None
+    assert is_readable("Thank you for your purchase. Total: $12.50 on 8/4/26")
+    assert not is_readable("|8 EE Qo « / A & £9 S593 06 00 © / : c= wld Yo ed O")
+    assert not is_readable(" \n")
+    assert SCAN_NAME_RE.match("Estimate_05052023_170934_000009.pdf")
+    assert SCAN_NAME_RE.match("2026-08-17_scan_QuickScanApp.com.pdf")
+    assert not SCAN_NAME_RE.match("2025-01-31_ACME_INVOICE_ALEX.pdf")
+
+
+def main():
+    p = argparse.ArgumentParser(description=__doc__)
+    p.add_argument("--papra-url", required=True)
+    p.add_argument("--papra-token-file", required=True)
+    p.add_argument("--organization", required=True, help="Papra organization id")
+    p.add_argument("--ollama-url", required=True)
+    p.add_argument("--ollama-model", required=True)
+    p.add_argument("--dry-run", action="store_true")
+    args = p.parse_args()
+
+    self_check()
+
+    now = datetime.datetime.now(datetime.timezone.utc)
+    token = read_secret(args.papra_token_file)
+    org_url = f"{args.papra_url.rstrip('/')}/api/organizations/{args.organization}"
+    docs_url = f"{org_url}/documents"
+    tag_ids = {
+        t["name"]: t["id"] for t in http_json(f"{org_url}/tags", token=token)["tags"]
+    }
+    # By original name, so scans renamed by hand are checked for noise too
+    scans = [
+        d
+        for d in list_documents(docs_url, token)
+        if SCAN_NAME_RE.match(d["originalName"])
+        if OCR_TAG["name"] not in {t["name"] for t in d["tags"]}
+    ]
+
+    renamed, needs_ocr, skipped, errors = [], [], [], []
+
+    def report(bucket, line):
+        bucket.append(line)
+        print(line, file=sys.stderr, flush=True)
+
+    for scan in scans:
+        old, url = scan["name"], f"{docs_url}/{scan['id']}"
+        try:
+            content = http_json(url, token=token)["document"]["content"]
+            if not is_readable(content):
+                age = now - datetime.datetime.fromisoformat(scan["createdAt"])
+                if not content.strip() and age < EXTRACTION_GRACE:
+                    report(skipped, f"{old}: no text yet")
+                    continue
+                if not args.dry_run:
+                    if OCR_TAG["name"] not in tag_ids:
+                        tag = http_json(f"{org_url}/tags", OCR_TAG, token)["tag"]
+                        tag_ids[tag["name"]] = tag["id"]
+                    http_json(f"{url}/tags", {"tagId": tag_ids[OCR_TAG["name"]]}, token)
+                report(needs_ocr, f"{old}: tagged {OCR_TAG['name']}")
+                continue
+            if not SCAN_NAME_RE.match(old):
+                continue
+            # shortcut: a readable scan the model can't identify is asked about
+            # again every run, remember those if they start to pile up
+            fields = ask_ollama(
+                args.ollama_url.rstrip("/"),
+                args.ollama_model,
+                content,
+                people_in(tag_ids, content),
+            )
+            new = build_name(fields, content)
+            if new is None:
+                report(skipped, f"{old}: model could not identify it")
+                continue
+            if not args.dry_run:
+                http_json(url, {"name": new}, token, method="PATCH")
+            report(renamed, f"{old} -> {new}")
+        except (OSError, ValueError, KeyError) as err:
+            report(errors, f"{old}: {err!r}")
+
+    print(
+        json.dumps(
+            {
+                "dry_run": args.dry_run,
+                "renamed": renamed,
+                "needs_ocr": needs_ocr,
+                "skipped": skipped,
+                "errors": errors,
+            }
+        )
+    )
+    sys.exit(1 if errors else 0)
+
+
+if __name__ == "__main__":
+    main()
