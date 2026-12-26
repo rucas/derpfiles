@@ -107,7 +107,15 @@ rec {
   # The `_2` ids are the Backyard camera; the same ids without the suffix are the
   # Sheds camera, an identical G5 Turret Ultra that sees only the side yard.
   backyard = {
+    # Fires on lighting changes as well as movement: seconds after the camera
+    # enters night mode, and after the spotlight goes off.
     motion = "binary_sensor.g5_turret_ultra_motion_2";
+
+    # Immune to those, but they miss some real movement that `motion` catches.
+    detections = [
+      "binary_sensor.g5_turret_ultra_person_detected_2"
+      "binary_sensor.g5_turret_ultra_animal_detected_2"
+    ];
 
     # Stays "on" with the spotlight lit, so it is safe to gate the spotlight on.
     # It does flap for a few seconds at a time around dawn and dusk.

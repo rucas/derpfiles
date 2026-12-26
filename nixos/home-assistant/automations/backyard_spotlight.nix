@@ -20,31 +20,33 @@ let
     inherit id;
   };
 
-  # The door counts as activity alongside the camera because the camera barely
-  # sees the patio: people go in and out without it ever reporting motion. The
-  # spotlight's own on-time counts too, so switching it on by hand buys a full
-  # five minutes instead of whatever was left since the last motion.
-  quietStates = [
-    {
-      entity_id = backyard.motion;
+  # Plain motion is left out on purpose. Good Night switching the spotlight off
+  # registers as motion, which would switch it straight back on. The door is here
+  # because the camera barely sees the patio.
+  turnsOn = backyard.detections ++ [ patioDoor ];
+
+  # Plain motion does keep the light on, since the detections miss some real
+  # movement and would leave someone in the dark. The spotlight's own on-time
+  # counts too, so switching it on by hand buys a full five minutes instead of
+  # whatever was left since the last motion.
+  quietStates =
+    map (entity_id: {
+      inherit entity_id;
       state = "off";
-    }
-    {
-      entity_id = patioDoor;
-      state = "off";
-    }
-    {
-      entity_id = backyard.spotlight;
-      state = "on";
-    }
-  ];
+    }) (turnsOn ++ [ backyard.motion ])
+    ++ [
+      {
+        entity_id = backyard.spotlight;
+        state = "on";
+      }
+    ];
 in
 {
   services.home-assistant.config."automation manual" = [
     (mkMultiTriggerAutomation {
       id = "backyard_spotlight";
       alias = "Backyard Spotlight";
-      description = "When it is dark, turn the spotlight on for backyard motion or the patio door opening. Turn it off after 5 minutes with no motion and the door closed, however it was turned on.";
+      description = "When it is dark, turn the spotlight on for a person or animal in the backyard or the patio door opening. Turn it off after 5 minutes with no motion and the door closed, however it was turned on.";
 
       # Only the startup branch waits, and new activity should cancel that wait.
       mode = "restart";
@@ -52,10 +54,7 @@ in
       triggers = [
         (
           triggers.state {
-            entity_id = [
-              backyard.motion
-              patioDoor
-            ];
+            entity_id = turnsOn;
             to = "on";
           }
           // {
@@ -63,7 +62,7 @@ in
           }
         )
       ]
-      # Whichever of the three settles last is the one that finds them all quiet.
+      # Whichever of these settles last is the one that finds them all quiet.
       ++ map (
         { entity_id, state }:
         triggers.state {
@@ -83,12 +82,9 @@ in
             {
               conditions = [
                 (firedBy "activity")
-                # The camera reports false motion 5-10 seconds after it switches
-                # to night mode, so a bare "is dark" would light up every dusk.
                 (conditions.state {
                   entity_id = backyard.isDark;
                   state = "on";
-                  for_duration = "00:01:00";
                 })
               ];
               sequence = [
