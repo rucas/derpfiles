@@ -64,6 +64,7 @@ _final: prev: {
   chronoctl = prev.callPackage ../pkgs/chronoctl { };
   crw = prev.callPackage ../pkgs/crw { };
   donetick = prev.callPackage ../pkgs/donetick { };
+  ytzero = prev.callPackage ../pkgs/ytzero { };
   temporal-mcp = prev.callPackage ../pkgs/temporal-mcp { src = inputs.temporal-mcp; };
 
   gcal = prev.gcal.overrideAttrs (oldAttrs: rec {
