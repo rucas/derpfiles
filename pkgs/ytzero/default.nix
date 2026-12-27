@@ -22,10 +22,16 @@ stdenv.mkDerivation (finalAttrs: {
     hash = "sha256-4b/+/TP5AoEjqu9U2kiUCIi5iPqOryERIBeIAL5+1SI=";
   };
 
-  # Upstream cannot initialise an empty postgres database: its image cache
-  # creates a table before the emptiness check runs, and its schema translation
-  # rejects composite foreign keys. Drop this once a release fixes both.
-  patches = [ ./postgres-bootstrap.patch ];
+  patches = [
+    # Upstream cannot initialise an empty postgres database: its image cache
+    # creates a table before the emptiness check runs, and its schema translation
+    # rejects composite foreign keys. Drop this once a release fixes both.
+    ./postgres-bootstrap.patch
+    # When YouTube refuses the page scrape, upstream only retries through yt-dlp
+    # if cookies are uploaded. Without the retry the video cannot be imported,
+    # so it plays in the YouTube embed and never downloads.
+    ./anonymous-metadata-retry.patch
+  ];
   # The archive has no leading app/ directory.
   patchFlags = [ "-p2" ];
 
