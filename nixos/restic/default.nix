@@ -56,6 +56,8 @@
       "outline"
       "windmill"
       "open-webui"
+      # /var/lib/ytzero is left out of the paths below: caches and downloads
+      "ytzero"
     ];
     # Run at 01:30 so dumps are ready when restic starts at 02:00
     startAt = "*-*-* 01:30:00";

@@ -22,6 +22,7 @@
       "lldap"
       "outline"
       "open-webui"
+      "ytzero"
     ];
     ensureUsers = [
       {
@@ -46,6 +47,10 @@
       }
       {
         name = "open-webui";
+        ensureDBOwnership = true;
+      }
+      {
+        name = "ytzero";
         ensureDBOwnership = true;
       }
     ];

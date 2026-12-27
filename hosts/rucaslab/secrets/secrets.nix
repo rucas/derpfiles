@@ -217,4 +217,14 @@ in
     users.github-actions
     system
   ];
+  "ytzero_oidc_client_secret.age".publicKeys = [
+    users.personal-5c-nano
+    users.github-actions
+    system
+  ];
+  "authelia_oidc_ytzero_client_secret.age".publicKeys = [
+    users.personal-5c-nano
+    users.github-actions
+    system
+  ];
 }

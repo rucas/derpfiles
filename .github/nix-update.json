@@ -40,6 +40,11 @@
       "os": "ubuntu-latest"
     },
     {
+      "attr": "ytzero",
+      "os": "ubuntu-latest",
+      "args": ["--subpackage", "nodeModules"]
+    },
+    {
       "attr": "bubble-card",
       "os": "ubuntu-latest"
     },

@@ -110,6 +110,27 @@
               }
             ];
           };
+          # Same shape for YT Zero, which would otherwise create a profile for
+          # anyone who can sign in.
+          authorization_policies.ytzero = {
+            default_policy = "deny";
+            rules = [
+              {
+                policy = "one_factor";
+                subject = [
+                  [ "group:ytzero" ]
+                  [ "group:ytzero-admin" ]
+                ];
+              }
+            ];
+          };
+          # YT Zero matches profiles on ID token claims only, and Authelia
+          # leaves these to the userinfo endpoint by default.
+          claims_policies.ytzero.id_token = [
+            "preferred_username"
+            "name"
+            "groups"
+          ];
           clients = [
             {
               client_id = "papra";
@@ -232,6 +253,26 @@
               response_types = [ "code" ];
               token_endpoint_auth_method = "client_secret_post";
               authorization_policy = "donetick";
+            }
+            {
+              client_id = "ytzero";
+              client_name = "YT Zero";
+              client_secret = "{{ secret \"${config.age.secrets.authelia_oidc_ytzero_client_secret.path}\" }}";
+              redirect_uris = [ "https://youtube.rucaslab.com/api/auth/oidc/callback" ];
+              scopes = [
+                "openid"
+                "profile"
+                "email"
+                # auth_oidc_admin_group in nixos/ytzero/setup.sql
+                "groups"
+              ];
+              grant_types = [ "authorization_code" ];
+              response_types = [ "code" ];
+              token_endpoint_auth_method = "client_secret_post";
+              require_pkce = true;
+              pkce_challenge_method = "S256";
+              claims_policy = "ytzero";
+              authorization_policy = "ytzero";
             }
           ];
         };

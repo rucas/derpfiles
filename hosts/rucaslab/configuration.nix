@@ -46,6 +46,7 @@
     ../../nixos/open-webui
     ../../nixos/searxng
     ../../nixos/crw
+    ../../nixos/ytzero
     ../../nixos/autoupgrade
 
   ];
@@ -241,6 +242,16 @@
       owner = config.services.authelia.instances.rucaslab.user;
       inherit (config.services.authelia.instances.rucaslab) group;
     };
+    # The plaintext half of authelia_oidc_ytzero_client_secret, so they rotate
+    # together. Root-owned because systemd's LoadCredential reads it as root.
+    ytzero_oidc_client_secret = {
+      file = ./secrets/ytzero_oidc_client_secret.age;
+    };
+    authelia_oidc_ytzero_client_secret = {
+      file = ./secrets/authelia_oidc_ytzero_client_secret.age;
+      owner = config.services.authelia.instances.rucaslab.user;
+      inherit (config.services.authelia.instances.rucaslab) group;
+    };
   };
 
   # Bootloader.
@@ -356,6 +367,11 @@
           name = "search";
           url = "https://search.rucaslab.com";
           description = "SearXNG";
+        }
+        {
+          name = "youtube";
+          url = "https://youtube.rucaslab.com";
+          description = "YT Zero";
         }
         {
           name = "ntfy";

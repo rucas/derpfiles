@@ -1,0 +1,40 @@
+diff --git a/app/src/postgresMigration.ts b/app/src/postgresMigration.ts
+index 28f5462..2ec3d3f 100644
+--- a/app/src/postgresMigration.ts
++++ b/app/src/postgresMigration.ts
+@@ -36,7 +36,7 @@ function quoteLiteral(value: string): string {
+ 
+ function stripInlineForeignKeys(sql: string): string {
+   return sql.replace(
+-    /\s+REFERENCES\s+(?:"[^"]+"|[A-Za-z_][\w]*)\s*\([^)]*\)(?:\s+ON\s+DELETE\s+(?:CASCADE|RESTRICT|SET\s+NULL|SET\s+DEFAULT|NO\s+ACTION))?(?:\s+ON\s+UPDATE\s+(?:CASCADE|RESTRICT|SET\s+NULL|SET\s+DEFAULT|NO\s+ACTION))?/gi,
++    /(?:,\s*FOREIGN\s+KEY\s*\([^)]*\))?\s+REFERENCES\s+(?:"[^"]+"|[A-Za-z_][\w]*)\s*\([^)]*\)(?:\s+ON\s+DELETE\s+(?:CASCADE|RESTRICT|SET\s+NULL|SET\s+DEFAULT|NO\s+ACTION))?(?:\s+ON\s+UPDATE\s+(?:CASCADE|RESTRICT|SET\s+NULL|SET\s+DEFAULT|NO\s+ACTION))?/gi,
+     "",
+   );
+ }
+@@ -97,7 +97,7 @@ function postgresAction(action: string): string {
+ 
+ async function targetMustBeEmpty(target: SQL): Promise<void> {
+   const rows = await target.unsafe<{ name: string }[]>(
+-    "SELECT table_name AS name FROM information_schema.tables WHERE table_schema='public' AND table_type='BASE TABLE' LIMIT 1",
++    "SELECT table_name AS name FROM information_schema.tables WHERE table_schema='public' AND table_type='BASE TABLE' AND table_name <> 'image_cache' LIMIT 1",
+   );
+   if (rows.length) throw new Error(`target PostgreSQL database is not empty (found table ${rows[0].name})`);
+ }
+@@ -165,11 +165,14 @@ async function validatePrimaryKeyChecksum(source: Database, target: SQL, table:
+ 
+ async function addForeignKeys(source: Database, target: SQL, tables: SQLiteTableDefinition[]): Promise<void> {
+   for (const table of tables) {
+-    for (const fk of foreignKeys(source, table.name)) {
+-      if (fk.seq !== 0) throw new Error(`composite foreign key migration is not supported yet: ${table.name}#${fk.id}`);
++    const rows = foreignKeys(source, table.name).sort((a, b) => a.seq - b.seq);
++    for (const fk of rows.filter((row) => row.seq === 0)) {
++      const columns = rows.filter((row) => row.id === fk.id);
++      const from = columns.map((column) => quoteIdentifier(column.from)).join(", ");
++      const to = columns.map((column) => quoteIdentifier(column.to)).join(", ");
+       const constraint = `fk_${table.name}_${fk.id}_${fk.from}`.slice(0, 63);
+       await target.unsafe(
+-        `ALTER TABLE ${quoteIdentifier(table.name)} ADD CONSTRAINT ${quoteIdentifier(constraint)} FOREIGN KEY (${quoteIdentifier(fk.from)}) REFERENCES ${quoteIdentifier(fk.table)} (${quoteIdentifier(fk.to)}) ON UPDATE ${postgresAction(fk.on_update)} ON DELETE ${postgresAction(fk.on_delete)} NOT VALID`,
++        `ALTER TABLE ${quoteIdentifier(table.name)} ADD CONSTRAINT ${quoteIdentifier(constraint)} FOREIGN KEY (${from}) REFERENCES ${quoteIdentifier(fk.table)} (${to}) ON UPDATE ${postgresAction(fk.on_update)} ON DELETE ${postgresAction(fk.on_delete)} NOT VALID`,
+       );
+       await target.unsafe(`ALTER TABLE ${quoteIdentifier(table.name)} VALIDATE CONSTRAINT ${quoteIdentifier(constraint)}`);
+     }
