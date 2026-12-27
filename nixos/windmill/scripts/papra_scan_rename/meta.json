@@ -30,21 +30,10 @@
       },
       "dry_run": {
         "type": "boolean",
-        "description": "Report the new names without renaming anything",
-        "default": false
+        "description": "Report the new names and tags without changing anything",
+        "default": true
       }
     },
     "required": ["papra_url", "organization", "ollama_url", "ollama_model"]
-  },
-  "schedule": {
-    "cron": "0 20 * * * *",
-    "timezone": "America/Los_Angeles",
-    "args": {
-      "papra_url": "http://localhost:1221",
-      "organization": "org_ztdr3a6ccsh5jzv4m1gbp047",
-      "ollama_url": "http://localhost:11434",
-      "ollama_model": "qwen3.5:4b",
-      "dry_run": false
-    }
   }
 }

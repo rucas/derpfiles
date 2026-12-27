@@ -7,8 +7,9 @@ ollama_url="$3"
 ollama_model="$4"
 dry_run="$5"
 
+# Anything but an explicit false is a dry run
 flags=()
-if [ "$dry_run" = "true" ]; then
+if [ "$dry_run" != "false" ]; then
   flags+=(--dry-run)
 fi
 
