@@ -1,0 +1,16 @@
+diff --git a/app/src/videoMetadataFallback.ts b/app/src/videoMetadataFallback.ts
+index a5fede0..2fbf296 100644
+--- a/app/src/videoMetadataFallback.ts
++++ b/app/src/videoMetadataFallback.ts
+@@ -136,7 +136,10 @@ export async function retryVideoInfoWithCookies(
+   dependencies: MetadataCookieFallbackDependencies = defaultDependencies,
+ ): Promise<VideoInfo> {
+   const profileIds = await dependencies.listProfileIds();
+-  const cookieProfileId = chooseMetadataCookieProfile(profileIds, options.userId, dependencies.cookiesConfigured);
++  // Without any jar, a video somebody opened is still retried anonymously;
++  // background work carries no userId and stays paused.
++  const cookieProfileId = chooseMetadataCookieProfile(profileIds, options.userId, dependencies.cookiesConfigured)
++    ?? options.userId ?? null;
+   if (cookieProfileId == null || (options.budget && !options.budget.reserve())) throw refusal;
+ 
+   const borrowed = cookieProfileId !== options.userId;

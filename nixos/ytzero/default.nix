@@ -63,6 +63,9 @@ in
         RESTORE_SESSION_DIR = "${stateDir}/restore-sessions";
         DENO_DIR = "${stateDir}/deno-cache";
         LOG_PATH = "${stateDir}/logs/ytzero.log";
+        # Background lookups per 3 minutes. At the default of 20, following two
+        # channels was enough for YouTube to start refusing this address.
+        DURATION_BATCH_SIZE = "5";
       };
 
       # YT Zero only takes these settings through its UI, but it re-reads them
