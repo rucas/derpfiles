@@ -99,9 +99,9 @@ rec {
   };
 
   openingSensors = {
-    patioDoor = "binary_sensor.patio_door_window_door_is_open";
-    diningWindowA = "binary_sensor.strips_guard_700_window_door_is_open_2";
-    diningWindowB = "binary_sensor.strips_guard_700_window_door_is_open_4";
+    patioDoor = "binary_sensor.patio_door_open";
+    diningWindowA = "binary_sensor.dining_room_window_a_open";
+    diningWindowB = "binary_sensor.dining_room_window_b_open";
   };
 
   # The `_2` ids are the Backyard camera; the same ids without the suffix are the
