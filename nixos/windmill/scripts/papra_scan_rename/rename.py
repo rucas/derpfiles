@@ -34,6 +34,16 @@ SCAN_NAME_RE = re.compile(
 # The first page or two identify a document, and this fits Ollama's 8192 tokens
 MAX_CONTENT_CHARS = 6000
 MAX_PART_CHARS = 40
+YEARLY_CATEGORIES = ("tax", "insurance")
+# "Date of Birth: 9/1/1990", "DOB 1-Sep-1990", "4y (08/20/2022)"
+BIRTH_DATE_RE = re.compile(
+    r"(?:\b(?:dob|birth ?date|date of birth|born)\b\W{0,5}"
+    r"|\b\d{1,2} ?(?:y|yrs?|years?)(?: old)?\.? ?\()"
+    r"(?P<date>\d{1,2}[/-]\d{1,2}[/-]\d{2,4}"
+    r"|\d{1,2}[ -][a-z]{3,9}[ -]\d{4}"
+    r"|[a-z]{3,9} \d{1,2},? \d{4})",
+    re.IGNORECASE,
+)
 
 OCR_TAG = {
     "name": "needs-ocr",
@@ -48,7 +58,7 @@ EXTRACTION_GRACE = datetime.timedelta(hours=1)
 
 SYSTEM_PROMPT = """You file scanned household documents. The text comes from OCR and may contain errors. Reply with a JSON object:
 
-- "issuer": the company, agency or clinic that issued the document, as the 1 to 3 word name people call it by. Leave out legal suffixes, departments and descriptions of the business. Empty if unclear.
+- "issuer": the company, agency or clinic that issued the document, as the 1 to 3 word name people call it by. Leave out legal suffixes, departments and descriptions of the business. On a W-2, 1095, 1098, 1099 or 5498 form it is the employer, bank or payer that filled the form in, not the IRS that publishes it. On a receipt it is the shop, usually named at the top, not the card reader. On a letter it is the organization, not the person who signed. Empty if unclear.
 - "type": what kind of document it is, in 1 to 4 words, such as a form number, receipt, invoice, statement, notice, certificate or policy. Do not repeat the issuer, person or date. Empty if you cannot tell.
 - "person": the household member or pet the document is about. Only pick a first name. Empty if none fits.
 - "date": for a tax form or other document covering a whole year, that year as YYYY. Otherwise the date the document was issued, or of the purchase or visit, as YYYY-MM-DD. Never a birth date, due date or expiry date. Empty if none is given.
@@ -133,9 +143,17 @@ def clean_part(value):
 
 
 def clean_issuer(value, content):
-    """The issuer if any real word of it is in the document, else empty."""
-    found = {w for w in words(value) if len(w) > 2} & set(words(content))
-    return clean_part(value) if found else ""
+    """The issuer if any real word of it is in the document, else empty.
+
+    A name that only follows a letter's sign-off is the person who signed it.
+    """
+    before_signature = words(re.split(r"\b(?:sincerely|regards),", content, flags=re.I)[0])
+    found = {w for w in words(value) if len(w) > 2} & set(before_signature)
+    # OCR can join words, as in "StateFarm"
+    joined = "".join(words(value))
+    if found or (len(joined) > 2 and joined in before_signature):
+        return clean_part(value)
+    return ""
 
 
 def people_in(tags, content):
@@ -152,17 +170,30 @@ def fixed_person(adults, dependents, category, content):
     named = people_in(dependents, content)
     joint = len(people_in(adults, content)) > 1
     # Tax and insurance documents list dependents without being about them
-    if named and not (joint and category in ("tax", "insurance")):
+    if named and not (joint and category in YEARLY_CATEGORIES):
         return named[0]
     return "JOINT" if joint else None
 
 
-def clean_date(value, content):
-    """The date if it is real, past and its year is in the document, else empty."""
+def without_birth_dates(content):
+    """The text without any date that it gives as a birth date or beside an age."""
+    for match in BIRTH_DATE_RE.finditer(content):
+        content = content.replace(match["date"], "")
+    return content
+
+
+def clean_date(value, category, content):
+    """The date if it is real, past and its year is in the document, else empty.
+
+    A bare year only counts on tax and insurance documents. Elsewhere it tends to
+    be a model year or a copyright notice.
+    """
     value = value.strip()
     if not re.fullmatch(r"\d{4}(-\d{2}-\d{2})?", value):
         return ""
-    if not re.search(rf"{value[:4]}|\d[/.-]{value[2:4]}\b", content):
+    if len(value) == 4 and category not in YEARLY_CATEGORIES:
+        return ""
+    if not re.search(rf"{value[:4]}|\d[/.-]\d{{1,2}}[/.-]{value[2:4]}\b", content):
         return ""
     try:
         date = datetime.date.fromisoformat(value if len(value) > 4 else f"{value}-01-01")
@@ -174,7 +205,7 @@ def clean_date(value, content):
 def build_name(fields, content):
     """The file name for the model's answer, or None if it says too little."""
     doc_type = clean_part(fields["type"])
-    date = clean_date(fields["date"], content)
+    date = clean_date(fields["date"], fields["category"], content)
     issuer = clean_issuer(fields["issuer"], content)
     person = clean_part(fields["person"])
     if not doc_type or not (issuer or person):
@@ -192,8 +223,16 @@ def unique_name(name, taken):
 
 
 def self_check():
-    def name(issuer, doc_type, person, date, content="ACME Joe’s Café 2025 2026"):
-        fields = {"issuer": issuer, "type": doc_type, "person": person, "date": date}
+    def name(
+        issuer, doc_type, person, date, content="ACME Joe’s Café 2025 2026", category="tax"
+    ):
+        fields = {
+            "issuer": issuer,
+            "type": doc_type,
+            "person": person,
+            "date": date,
+            "category": category,
+        }
         return build_name(fields, content)
 
     assert name("Acme", "W2", "Alex", "2025") == "2025_ACME_W2_ALEX.pdf"
@@ -202,6 +241,15 @@ def self_check():
     assert name("Acme", "W2", "", "2019") == "ACME_W2.pdf"
     assert name("Acme", "Bill", "", "2024-08-04", "acme 8/4/24") == "2024-08-04_ACME_BILL.pdf"
     assert name("Acme", "Bill", "", "2999-01-01", "acme 2999") == "ACME_BILL.pdf"
+    assert name("Acme", "Bill", "", "2015-08-15", "acme 08/15/2026") == "ACME_BILL.pdf"
+    assert name("Acme Bank", "Bill", "", "", "AcmeBank") == "ACME_BANK_BILL.pdf"
+    assert name("Al Doe", "Note", "Sam", "", "Hi. Sincerely,\nAl Doe") == "NOTE_SAM.pdf"
+    assert name("Acme", "Recall", "", "2025", category="other") == "ACME_RECALL.pdf"
+    assert "2022" not in without_birth_dates("4y (08/20/2022) x (08/20/2022)")
+    assert without_birth_dates("Date of Birth: 9/1/1990 Visit: 5/2/2026").endswith(
+        "Visit: 5/2/2026"
+    )
+    assert without_birth_dates("Total due 5/2/2026") == "Total due 5/2/2026"
     assert name("USDA", "Form", "Alex", "2025", "~ 2025 x*") == "2025_FORM_ALEX.pdf"
     assert name("USDA", "Form", "", "2025", "~ 2025 x*") is None
     assert clean_part("report " * 9) == "REPORT_REPORT_REPORT_REPORT_REPORT"
@@ -284,6 +332,7 @@ def main():
                 continue
             if not SCAN_NAME_RE.match(old):
                 continue
+            content = without_birth_dates(content)
             # shortcut: a readable scan the model can't identify is asked about
             # again every run, remember those if they start to pile up
             fields = ask_ollama(
