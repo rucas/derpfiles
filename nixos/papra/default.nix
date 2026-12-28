@@ -1,4 +1,22 @@
-{ config, ... }:
+{
+  config,
+  lib,
+  pkgs,
+  ...
+}:
+let
+  taggerModel = (pkgs.formats.json { }).generate "papra-tagger.json" {
+    model = "papra-tagger";
+    from = "qwen3.5:4b";
+    renderer = "qwen3-vl-instruct";
+    parser = "qwen3-vl-instruct";
+    parameters = {
+      temperature = 0;
+      num_predict = 200;
+    };
+    stream = false;
+  };
+in
 {
   systemd.tmpfiles.rules = [
     "d /var/lib/papra 0750 papra papra -"
@@ -17,7 +35,27 @@
 
   users.groups.scanner.members = [ "papra" ];
 
-  systemd.services.papra.serviceConfig.WorkingDirectory = "/var/lib/papra";
+  systemd.services = {
+    papra.serviceConfig.WorkingDirectory = "/var/lib/papra";
+
+    # Papra can neither turn a model's thinking off nor cap its reply: qwen3.5
+    # then thinks for over a minute, and other models repeat one tag until the
+    # context is full. This variant shares qwen3.5:4b's weights and does both.
+    papra-tagger-model = {
+      description = "Create the Ollama model Papra tags documents with";
+      after = [ "ollama.service" ];
+      requires = [ "ollama.service" ];
+      wantedBy = [ "multi-user.target" ];
+      serviceConfig = {
+        Type = "oneshot";
+        RemainAfterExit = true;
+        DynamicUser = true;
+        Restart = "on-failure";
+        RestartSec = 30;
+        ExecStart = "${lib.getExe pkgs.curl} -sS --fail --json @${taggerModel} http://127.0.0.1:11434/api/create";
+      };
+    };
+  };
 
   services = {
     papra = {
@@ -34,6 +72,9 @@
         INGESTION_FOLDER_WATCHER_USE_POLLING = true;
         INGESTION_FOLDER_WATCHER_POLLING_INTERVAL_MS = 2000;
         INGESTION_FOLDER_POST_PROCESSING_STRATEGY = "move";
+        # Each organization also has to turn auto tagging on in its settings
+        AI_IS_ENABLED = true;
+        AUTO_TAGGING_MODEL = "ollama://papra-tagger";
       };
     };
     caddy.virtualHosts = {

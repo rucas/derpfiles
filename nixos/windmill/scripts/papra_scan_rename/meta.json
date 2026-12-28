@@ -1,0 +1,49 @@
+{
+  "path": "f/scripts/papra_scan_rename",
+  "code_file": "main.sh",
+  "summary": "Name scanned Papra documents with Ollama",
+  "description": "Renames documents still carrying the scanner's file name to DATE_ISSUER_TYPE_PERSON.pdf, using a local Ollama model to read their text. Scans with missing or garbled text, such as sideways pages, are tagged needs-ocr instead and left alone until that tag is removed.",
+  "language": "bash",
+  "schema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+      "papra_url": {
+        "type": "string",
+        "description": "Papra URL",
+        "default": "http://localhost:1221"
+      },
+      "organization": {
+        "type": "string",
+        "description": "Papra organization id",
+        "default": "org_ztdr3a6ccsh5jzv4m1gbp047"
+      },
+      "ollama_url": {
+        "type": "string",
+        "description": "Ollama API base URL",
+        "default": "http://localhost:11434"
+      },
+      "ollama_model": {
+        "type": "string",
+        "description": "Ollama model that reads the documents",
+        "default": "qwen3.5:4b"
+      },
+      "adults": {
+        "type": "string",
+        "description": "First names, comma separated. A document naming two of them is named JOINT",
+        "default": ""
+      },
+      "dependents": {
+        "type": "string",
+        "description": "First names of pets and children, comma separated. A document naming one is named after them, the first listed if it names several, unless it is a tax or insurance document that also names two adults",
+        "default": ""
+      },
+      "dry_run": {
+        "type": "boolean",
+        "description": "Report the new names and tags without changing anything",
+        "default": true
+      }
+    },
+    "required": ["papra_url", "organization", "ollama_url", "ollama_model"]
+  }
+}

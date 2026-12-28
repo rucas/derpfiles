@@ -35,6 +35,13 @@ _: {
         owner = "windmill";
         mode = "0400";
       };
+      # read by the windmill papra_scan_rename job
+      papraScanRenameToken = {
+        reference = "op://Homelab/Papra Windmill Token/credential";
+        path = "/var/opnix/secrets/windmill/papra_token";
+        owner = "windmill";
+        mode = "0400";
+      };
     };
   };
 }
