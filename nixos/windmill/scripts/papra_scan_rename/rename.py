@@ -6,7 +6,8 @@
 DATE is a bare year for documents about a whole year (tax forms) and a full
 date otherwise. PERSON is the dependent (pet or child) the document names, else
 JOINT if it names two adults, else whichever of the organization's tags the
-model picks. A part the document does not state is left out.
+model picks. A tax or insurance document naming two adults is JOINT even with a
+dependent on it. A part the document does not state is left out.
 
 Only documents still carrying the name the scanner gave them are renamed, so a
 renamed document, by this script or by hand, is never picked up again. Papra
@@ -50,6 +51,7 @@ SYSTEM_PROMPT = """You file scanned household documents. The text comes from OCR
 - "type": what kind of document it is, in 1 to 4 words, such as a form number, receipt, invoice, statement, notice, certificate or policy. Do not repeat the issuer, person or date. Empty if you cannot tell.
 - "person": the household member or pet the document is about. Only pick a first name. Empty if none fits.
 - "date": for a tax form or other document covering a whole year, that year as YYYY. Otherwise the date the document was issued, or of the purchase or visit, as YYYY-MM-DD. Never a birth date, due date or expiry date. Empty if none is given.
+- "category": "tax" for tax forms and returns, "insurance" for documents from an insurer such as policies, claims and explanations of benefits, "other" for everything else, including medical, veterinary and government records.
 """
 
 
@@ -93,6 +95,7 @@ def ask_ollama(url, model, content, people):
         "type": text,
         "person": {"type": "string", "enum": ["", *people]},
         "date": text,
+        "category": {"type": "string", "enum": ["tax", "insurance", "other"]},
     }
     reply = http_json(
         f"{url}/api/chat",
@@ -143,12 +146,14 @@ def people_in(tags, content):
     ]
 
 
-def fixed_person(adults, dependents, content):
+def fixed_person(adults, dependents, category, content):
     """The person the household rules settle on, or None to let the model pick."""
     named = people_in(dependents, content)
-    if named:
+    joint = len(people_in(adults, content)) > 1
+    # Tax and insurance documents list dependents without being about them
+    if named and not (joint and category in ("tax", "insurance")):
         return named[0]
-    return "JOINT" if len(people_in(adults, content)) > 1 else None
+    return "JOINT" if joint else None
 
 
 def clean_date(value, content):
@@ -192,10 +197,12 @@ def self_check():
     assert clean_part("report " * 9) == "REPORT_REPORT_REPORT_REPORT_REPORT"
     assert people_in(["alex", "work", "IVF"], "ALEX went to work") == ["alex"]
     household = (["alex", "sam"], ["rex", "kim"])
-    assert fixed_person(*household, "Owner: Alex, Sam. Patient: REX") == "rex"
-    assert fixed_person(*household, "Alex and SAM") == "JOINT"
-    assert fixed_person(*household, "Alex") is None
-    assert fixed_person([], [], "Alex and Sam") is None
+    assert fixed_person(*household, "other", "Owner: Alex, Sam. Patient: REX") == "rex"
+    assert fixed_person(*household, "tax", "Alex, Sam and Kim") == "JOINT"
+    assert fixed_person(*household, "insurance", "Alex and Kim") == "kim"
+    assert fixed_person(*household, "other", "Alex and SAM") == "JOINT"
+    assert fixed_person(*household, "tax", "Alex") is None
+    assert fixed_person([], [], "other", "Alex and Sam") is None
     assert name("Acme", "", "Alex", "2025") is None
     assert name("", "Letter", "", "2025") is None
     assert is_readable("Thank you for your purchase. Total: $12.50 on 8/4/26")
@@ -271,7 +278,9 @@ def main():
                 content,
                 people_in(tag_ids, content),
             )
-            fixed = fixed_person(args.adults, args.dependents, content)
+            fixed = fixed_person(
+                args.adults, args.dependents, fields["category"], content
+            )
             if fixed:
                 fields["person"] = fixed
             new = build_name(fields, content)

@@ -35,7 +35,7 @@
       },
       "dependents": {
         "type": "string",
-        "description": "First names of pets and children, comma separated. A document naming one is always named after them, the first listed if it names several",
+        "description": "First names of pets and children, comma separated. A document naming one is named after them, the first listed if it names several, unless it is a tax or insurance document that also names two adults",
         "default": ""
       },
       "dry_run": {
