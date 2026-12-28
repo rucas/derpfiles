@@ -37,12 +37,26 @@ MAX_PART_CHARS = 40
 YEARLY_CATEGORIES = ("tax", "insurance")
 # "Date of Birth: 9/1/1990", "DOB 1-Sep-1990", "4y (08/20/2022)"
 BIRTH_DATE_RE = re.compile(
-    r"(?:\b(?:dob|birth ?date|date of birth|born)\b\W{0,5}"
+    r"(?:\b(?:d\W?[o0]\W?b|birth ?da(?:te|y)|date of birth|born)\b\W{0,5}"
     r"|\b\d{1,2} ?(?:y|yrs?|years?)(?: old)?\.? ?\()"
     r"(?P<date>\d{1,2}[/-]\d{1,2}[/-]\d{2,4}"
     r"|\d{1,2}[ -][a-z]{3,9}[ -]\d{4}"
     r"|[a-z]{3,9} \d{1,2},? \d{4})",
     re.IGNORECASE,
+)
+DATE_RE = re.compile(
+    r"\b(?:\d{1,2}[/-]\d{1,2}[/-]\d{2,4}|\d{4}-\d{2}-\d{2}"
+    r"|[a-z]{3,9}\.? \d{1,2}, ?\d{4}|\d{1,2}[ -][a-z]{3,9}[ -]\d{4})\b",
+    re.IGNORECASE,
+)
+DATE_FORMATS = (
+    "%m %d %Y",
+    "%m %d %y",
+    "%Y %m %d",
+    "%B %d %Y",
+    "%b %d %Y",
+    "%d %B %Y",
+    "%d %b %Y",
 )
 
 OCR_TAG = {
@@ -168,11 +182,14 @@ def people_in(tags, content):
 def fixed_person(adults, dependents, category, content):
     """The person the household rules settle on, or None to let the model pick."""
     named = people_in(dependents, content)
-    joint = len(people_in(adults, content)) > 1
+    named_adults = people_in(adults, content)
+    joint = len(named_adults) > 1
     # Tax and insurance documents list dependents without being about them
     if named and not (joint and category in YEARLY_CATEGORIES):
         return named[0]
-    return "JOINT" if joint else None
+    if joint:
+        return "JOINT"
+    return named_adults[0] if named_adults else None
 
 
 def without_birth_dates(content):
@@ -180,6 +197,21 @@ def without_birth_dates(content):
     for match in BIRTH_DATE_RE.finditer(content):
         content = content.replace(match["date"], "")
     return content
+
+
+def dates_in(content):
+    """Every full date in the text, as YYYY-MM-DD."""
+    found = set()
+    for match in DATE_RE.findall(content):
+        text = " ".join(re.findall(r"\w+", match))
+        for date_format in DATE_FORMATS:
+            try:
+                parsed = datetime.datetime.strptime(text, date_format)
+            except ValueError:
+                continue
+            found.add(parsed.date().isoformat())
+            break
+    return found
 
 
 def clean_date(value, category, content):
@@ -206,6 +238,10 @@ def build_name(fields, content):
     """The file name for the model's answer, or None if it says too little."""
     doc_type = clean_part(fields["type"])
     date = clean_date(fields["date"], fields["category"], content)
+    dates = dates_in(content)
+    if fields["date"].strip() and not date and len(dates) == 1:
+        # The model misread a date, and there is only one it can have meant
+        date = clean_date(dates.pop(), fields["category"], content)
     issuer = clean_issuer(fields["issuer"], content)
     person = clean_part(fields["person"])
     if not doc_type or not (issuer or person):
@@ -241,7 +277,16 @@ def self_check():
     assert name("Acme", "W2", "", "2019") == "ACME_W2.pdf"
     assert name("Acme", "Bill", "", "2024-08-04", "acme 8/4/24") == "2024-08-04_ACME_BILL.pdf"
     assert name("Acme", "Bill", "", "2999-01-01", "acme 2999") == "ACME_BILL.pdf"
-    assert name("Acme", "Bill", "", "2015-08-15", "acme 08/15/2026") == "ACME_BILL.pdf"
+    assert dates_in("8/4/24, 15-Aug-2026, May 2, 2026 13/45/2026") == {
+        "2024-08-04",
+        "2026-08-15",
+        "2026-05-02",
+    }
+    misread = name("Acme", "Bill", "", "2015-08-15", "acme 08/15/2026")
+    assert misread == "2026-08-15_ACME_BILL.pdf"
+    unclear = name("Acme", "Bill", "", "2015-08-15", "acme 08/15/2026 08/16/2026")
+    assert unclear == "ACME_BILL.pdf"
+    assert "2021" not in without_birth_dates("D.0.B. 9/5/2021, Birthday: 09/04/2021")
     assert name("Acme Bank", "Bill", "", "", "AcmeBank") == "ACME_BANK_BILL.pdf"
     assert name("Al Doe", "Note", "Sam", "", "Hi. Sincerely,\nAl Doe") == "NOTE_SAM.pdf"
     assert name("Acme", "Recall", "", "2025", category="other") == "ACME_RECALL.pdf"
@@ -259,7 +304,7 @@ def self_check():
     assert fixed_person(*household, "tax", "Alex, Sam and Kim") == "JOINT"
     assert fixed_person(*household, "insurance", "Alex and Kim") == "kim"
     assert fixed_person(*household, "other", "Alex and SAM") == "JOINT"
-    assert fixed_person(*household, "tax", "Alex") is None
+    assert fixed_person(*household, "tax", "Alex") == "alex"
     assert fixed_person([], [], "other", "Alex and Sam") is None
     assert name("Acme", "", "Alex", "2025") is None
     assert name("", "Letter", "", "2025") is None
