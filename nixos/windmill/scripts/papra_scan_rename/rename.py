@@ -7,7 +7,8 @@ DATE is a bare year for documents about a whole year (tax forms) and a full
 date otherwise. PERSON is the dependent (pet or child) the document names, else
 JOINT if it names two adults, else whichever of the organization's tags the
 model picks. A tax or insurance document naming two adults is JOINT even with a
-dependent on it. A part the document does not state is left out.
+dependent on it. A part the document does not state is left out. A name another
+document already has gets a number, as in ACME_NOTICE_2.pdf.
 
 Only documents still carrying the name the scanner gave them are renamed, so a
 renamed document, by this script or by hand, is never picked up again. Papra
@@ -181,6 +182,15 @@ def build_name(fields, content):
     return "_".join(filter(None, [date, issuer, doc_type, person])) + ".pdf"
 
 
+def unique_name(name, taken):
+    """The name, numbered from _2 up if another document already has it."""
+    stem, number = name.removesuffix(".pdf"), 2
+    while name in taken:
+        name = f"{stem}_{number}.pdf"
+        number += 1
+    return name
+
+
 def self_check():
     def name(issuer, doc_type, person, date, content="ACME Joe’s Café 2025 2026"):
         fields = {"issuer": issuer, "type": doc_type, "person": person, "date": date}
@@ -205,6 +215,8 @@ def self_check():
     assert fixed_person([], [], "other", "Alex and Sam") is None
     assert name("Acme", "", "Alex", "2025") is None
     assert name("", "Letter", "", "2025") is None
+    assert unique_name("A.pdf", {"B.pdf"}) == "A.pdf"
+    assert unique_name("A.pdf", {"A.pdf", "A_2.pdf"}) == "A_3.pdf"
     assert is_readable("Thank you for your purchase. Total: $12.50 on 8/4/26")
     assert not is_readable("|8 EE Qo « / A & £9 S593 06 00 © / : c= wld Yo ed O")
     assert not is_readable(" \n")
@@ -238,10 +250,12 @@ def main():
     tag_ids = {
         t["name"]: t["id"] for t in http_json(f"{org_url}/tags", token=token)["tags"]
     }
+    documents = list_documents(docs_url, token)
+    taken = {d["name"] for d in documents}
     # By original name, so scans renamed by hand are checked for noise too
     scans = [
         d
-        for d in list_documents(docs_url, token)
+        for d in documents
         if SCAN_NAME_RE.match(d["originalName"])
         if OCR_TAG["name"] not in {t["name"] for t in d["tags"]}
     ]
@@ -287,8 +301,10 @@ def main():
             if new is None:
                 report(skipped, f"{old}: model could not identify it")
                 continue
+            new = unique_name(new, taken)
             if not args.dry_run:
                 http_json(url, {"name": new}, token, method="PATCH")
+            taken.add(new)
             report(renamed, f"{old} -> {new}")
         except (OSError, ValueError, KeyError) as err:
             report(errors, f"{old}: {err!r}")
