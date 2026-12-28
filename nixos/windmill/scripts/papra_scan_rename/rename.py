@@ -4,8 +4,9 @@
                                             2025-01-31_ACME_INVOICE_ALEX.pdf
 
 DATE is a bare year for documents about a whole year (tax forms) and a full
-date otherwise. PERSON is one of the organization's tags, so tag each household
-member by first name. A part the document does not state is left out.
+date otherwise. PERSON is the dependent (pet or child) the document names, else
+JOINT if it names two adults, else whichever of the organization's tags the
+model picks. A part the document does not state is left out.
 
 Only documents still carrying the name the scanner gave them are renamed, so a
 renamed document, by this script or by hand, is never picked up again. Papra
@@ -142,6 +143,14 @@ def people_in(tags, content):
     ]
 
 
+def fixed_person(adults, dependents, content):
+    """The person the household rules settle on, or None to let the model pick."""
+    named = people_in(dependents, content)
+    if named:
+        return named[0]
+    return "JOINT" if len(people_in(adults, content)) > 1 else None
+
+
 def clean_date(value, content):
     """The date if it is real, past and its year is in the document, else empty."""
     value = value.strip()
@@ -182,6 +191,11 @@ def self_check():
     assert name("USDA", "Form", "", "2025", "~ 2025 x*") is None
     assert clean_part("report " * 9) == "REPORT_REPORT_REPORT_REPORT_REPORT"
     assert people_in(["alex", "work", "IVF"], "ALEX went to work") == ["alex"]
+    household = (["alex", "sam"], ["rex", "kim"])
+    assert fixed_person(*household, "Owner: Alex, Sam. Patient: REX") == "rex"
+    assert fixed_person(*household, "Alex and SAM") == "JOINT"
+    assert fixed_person(*household, "Alex") is None
+    assert fixed_person([], [], "Alex and Sam") is None
     assert name("Acme", "", "Alex", "2025") is None
     assert name("", "Letter", "", "2025") is None
     assert is_readable("Thank you for your purchase. Total: $12.50 on 8/4/26")
@@ -192,6 +206,10 @@ def self_check():
     assert not SCAN_NAME_RE.match("2025-01-31_ACME_INVOICE_ALEX.pdf")
 
 
+def name_list(value):
+    return [n.strip() for n in value.split(",") if n.strip()]
+
+
 def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--papra-url", required=True)
@@ -199,6 +217,8 @@ def main():
     p.add_argument("--organization", required=True, help="Papra organization id")
     p.add_argument("--ollama-url", required=True)
     p.add_argument("--ollama-model", required=True)
+    p.add_argument("--adults", type=name_list, default=[], help="comma separated")
+    p.add_argument("--dependents", type=name_list, default=[], help="comma separated")
     p.add_argument("--dry-run", action="store_true")
     args = p.parse_args()
 
@@ -251,6 +271,9 @@ def main():
                 content,
                 people_in(tag_ids, content),
             )
+            fixed = fixed_person(args.adults, args.dependents, content)
+            if fixed:
+                fields["person"] = fixed
             new = build_name(fields, content)
             if new is None:
                 report(skipped, f"{old}: model could not identify it")

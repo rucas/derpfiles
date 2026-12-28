@@ -5,7 +5,9 @@ papra_url="$1"
 organization="$2"
 ollama_url="$3"
 ollama_model="$4"
-dry_run="$5"
+adults="$5"
+dependents="$6"
+dry_run="$7"
 
 # Anything but an explicit false is a dry run
 flags=()
@@ -18,4 +20,6 @@ fi
   --organization "$organization" \
   --ollama-url "$ollama_url" \
   --ollama-model "$ollama_model" \
+  --adults "$adults" \
+  --dependents "$dependents" \
   "${flags[@]}"

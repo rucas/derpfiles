@@ -28,6 +28,16 @@
         "description": "Ollama model that reads the documents",
         "default": "qwen3.5:4b"
       },
+      "adults": {
+        "type": "string",
+        "description": "First names, comma separated. A document naming two of them is named JOINT",
+        "default": ""
+      },
+      "dependents": {
+        "type": "string",
+        "description": "First names of pets and children, comma separated. A document naming one is always named after them, the first listed if it names several",
+        "default": ""
+      },
       "dry_run": {
         "type": "boolean",
         "description": "Report the new names and tags without changing anything",
