@@ -26,6 +26,7 @@
       github.enable = true;
       nixos.enable = true;
       homeAssistant.enable = true;
+      windmill.enable = true;
     };
   };
 

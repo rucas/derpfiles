@@ -16,6 +16,12 @@ _: {
         owner = "lucas";
         mode = "0600";
       };
+      windmillMCPToken = {
+        reference = "op://Homelab/Windmill MCP Token/credential";
+        path = "/var/opnix/secrets/windmill-mcp/token";
+        owner = "lucas";
+        mode = "0600";
+      };
       windmillApiToken = {
         reference = "op://Homelab/Windmill API Token/credential";
         path = "/var/opnix/secrets/windmill/token";
