@@ -94,6 +94,9 @@ let
       // lib.optionalAttrs cfg.mcpServers.temporal.enable {
         TEMPORAL_MCP_TOKEN = "temporalMcpToken";
       }
+      // lib.optionalAttrs cfg.mcpServers.windmill.enable {
+        WINDMILL_MCP_TOKEN = "windmillMCPToken";
+      }
     )
   );
 
@@ -211,6 +214,7 @@ in
         };
       };
       nixos.enable = lib.mkEnableOption "nixos MCP";
+      windmill.enable = lib.mkEnableOption "windmill MCP";
       homeAssistant = {
         enable = lib.mkEnableOption "Home Assistant MCP";
         url = lib.mkOption {
@@ -600,6 +604,14 @@ in
             TEMPORAL_MCP_CONFIG = temporalConfigPath;
             TEMPORAL_API_KEY = "\${TEMPORAL_MCP_TOKEN}";
           };
+        };
+
+        # Served by Windmill itself. Localhost because the public hostname sits
+        # behind Authelia, which redirects token-only requests to its login page.
+        windmill = lib.mkIf cfg.mcpServers.windmill.enable {
+          type = "http";
+          url = "http://localhost:8001/api/mcp/w/rucaslab/mcp";
+          headers.Authorization = "Bearer \${WINDMILL_MCP_TOKEN}";
         };
       };
     };
