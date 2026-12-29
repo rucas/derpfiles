@@ -2,7 +2,7 @@
   "path": "f/scripts/papra_scan_rename",
   "code_file": "main.sh",
   "summary": "Name scanned Papra documents with Ollama",
-  "description": "Renames documents still carrying the scanner's file name to DATE_ISSUER_TYPE_PERSON.pdf, using a local Ollama model to read their text. Scans with missing or garbled text, such as sideways pages, are tagged needs-ocr instead and left alone until that tag is removed.",
+  "description": "Renames documents still carrying the scanner's file name to DATE_ISSUER_TYPE_PERSON.pdf, using a local Ollama model to read their text. Scans with missing or garbled text, such as sideways pages, are tagged needs-ocr instead and left alone until that tag is removed. Scans that have a real name lose their inbox tag.",
   "language": "bash",
   "schema": {
     "$schema": "https://json-schema.org/draft/2020-12/schema",
