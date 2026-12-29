@@ -48,6 +48,13 @@ _: {
         owner = "windmill";
         mode = "0400";
       };
+      # read by the windmill papra_ocr_fix job, which also uploads and deletes
+      papraOcrFixToken = {
+        reference = "op://Homelab/Papra OCR Fix Token/credential";
+        path = "/var/opnix/secrets/windmill/papra_ocr_fix_token";
+        owner = "windmill";
+        mode = "0400";
+      };
     };
   };
 }

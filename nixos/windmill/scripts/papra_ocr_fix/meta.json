@@ -1,0 +1,38 @@
+{
+  "path": "f/scripts/papra_ocr_fix",
+  "code_file": "main.sh",
+  "summary": "Turn sideways Papra scans upright",
+  "description": "Replaces scans tagged needs-ocr with an upright copy that Papra can read, keeping their name, tags, date and notes. The sideways original goes to Papra's trash. Documents that turning does not make readable are left alone, still tagged.",
+  "language": "bash",
+  "schema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+      "papra_url": {
+        "type": "string",
+        "description": "Papra URL",
+        "default": "http://localhost:1221"
+      },
+      "organization": {
+        "type": "string",
+        "description": "Papra organization id",
+        "default": "org_ztdr3a6ccsh5jzv4m1gbp047"
+      },
+      "dry_run": {
+        "type": "boolean",
+        "description": "Report which documents would be replaced without changing anything",
+        "default": true
+      }
+    },
+    "required": ["papra_url", "organization"]
+  },
+  "schedule": {
+    "cron": "0 40 3 * * *",
+    "timezone": "America/Los_Angeles",
+    "args": {
+      "papra_url": "http://localhost:1221",
+      "organization": "org_ztdr3a6ccsh5jzv4m1gbp047",
+      "dry_run": false
+    }
+  }
+}
