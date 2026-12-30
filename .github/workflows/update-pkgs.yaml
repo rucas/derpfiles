@@ -106,10 +106,6 @@ jobs:
         uses: DeterminateSystems/nix-installer-action@main
         with:
           logger: pretty
-      - name: Magic Nix Cache
-        uses: DeterminateSystems/magic-nix-cache-action@v15
-        with:
-          use-flakehub: "disabled"
       - uses: cachix/cachix-action@v17
         with:
           name: derpfiles

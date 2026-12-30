@@ -1,0 +1,36 @@
+# yaml-language-server: $schema=https://json.schemastore.org/github-workflow.json
+name: retry starved jobs
+"on":
+  workflow_run:
+    workflows: [nix build, update packages]
+    types: [completed]
+permissions:
+  actions: read
+  checks: read
+jobs:
+  retry:
+    if: >-
+      contains(fromJSON('["failure", "cancelled"]'), github.event.workflow_run.conclusion)
+      && github.event.workflow_run.run_attempt < 5
+    runs-on: ubuntu-latest
+    steps:
+      - name: Rerun if GitHub never provided a runner
+        env:
+          GH_TOKEN: ${{ github.token }}
+          # Reruns started with github.token may not fire workflow_run again,
+          # which would stop the retries after one.
+          RERUN_TOKEN: ${{ secrets.ACTIONS_TOKEN }}
+          REPO: ${{ github.repository }}
+          RUN_ID: ${{ github.event.workflow_run.id }}
+          ATTEMPT: ${{ github.event.workflow_run.run_attempt }}
+        run: |
+          set -euo pipefail
+          starved=$(gh api "repos/$REPO/actions/runs/$RUN_ID/attempts/$ATTEMPT/jobs?per_page=100" \
+            --jq '.jobs[] | select(.conclusion == "cancelled" and .runner_id == 0) | .check_run_url + "/annotations"' \
+            | xargs -r -n1 gh api --jq '.[].message | select(startswith("The job was not acquired by Runner"))')
+          if [ -z "$starved" ]; then
+            echo "no job was starved of a runner; leaving the run alone"
+            exit 0
+          fi
+          echo "$(wc -l <<<"$starved") job(s) never got a runner on attempt $ATTEMPT"
+          GH_TOKEN=$RERUN_TOKEN gh run rerun "$RUN_ID" --repo "$REPO" --failed
