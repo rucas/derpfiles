@@ -92,8 +92,8 @@ decrypted secret material.
 
 ## CI
 
-`.github/workflows/`: `check.yaml` (`nix flake check --all-systems`, ubuntu only,
-since macOS runners are scarce) and `build.yaml` (per-host `nix build`, ubuntu +
+`.github/workflows/`: `check.yaml` (`nix flake check`, ubuntu only since macOS
+runners are scarce; the macOS outputs are evaluated, not built) and `build.yaml` (per-host `nix build`, ubuntu +
 macOS) both run `on: push`, posting per-job status checks. `update.yml` opens a
 weekly flake-bump PR and merges it with `gh pr merge --auto`. `update-pkgs.yaml`
 does the same job for the hand-pinned packages flakes don't cover (see **Package updates** below). `master` is

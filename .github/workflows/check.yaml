@@ -24,4 +24,6 @@ jobs:
           echo "${{ secrets.GIT_CRYPT_KEY }}" | base64 -d > /tmp/git-crypt-key
           git-crypt unlock /tmp/git-crypt-key
           rm /tmp/git-crypt-key
-      - run: nix flake check --all-systems
+      - run: nix flake check
+      # Determinate Nix would try to build the macOS checks here without --no-build.
+      - run: nix flake check --all-systems --no-build
