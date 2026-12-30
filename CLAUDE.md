@@ -100,7 +100,9 @@ does the same job for the hand-pinned packages flakes don't cover (see **Package
 branch-protected requiring the `check (*)` and `build (*)` contexts, so a bump
 can't merge unless every host evaluates, builds, and lints clean. When
 adding/removing a host, update both the `build.yaml` matrix and the required
-branch-protection contexts.
+branch-protection contexts. `retry.yaml` reruns `nix build` and `update packages`
+runs, up to five attempts, when GitHub cancelled a job for lack of a runner; it
+matches those workflows by `name`, so renaming one means updating it there too.
 
 ## Package updates
 
