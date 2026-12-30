@@ -97,6 +97,9 @@ let
       // lib.optionalAttrs cfg.mcpServers.windmill.enable {
         WINDMILL_MCP_TOKEN = "windmillMCPToken";
       }
+      // lib.optionalAttrs cfg.mcpServers.grafana.enable {
+        GRAFANA_MCP_TOKEN = "grafanaMCPToken";
+      }
     )
   );
 
@@ -215,6 +218,7 @@ in
       };
       nixos.enable = lib.mkEnableOption "nixos MCP";
       windmill.enable = lib.mkEnableOption "windmill MCP";
+      grafana.enable = lib.mkEnableOption "grafana MCP";
       homeAssistant = {
         enable = lib.mkEnableOption "Home Assistant MCP";
         url = lib.mkOption {
@@ -612,6 +616,14 @@ in
           type = "http";
           url = "http://localhost:8001/api/mcp/w/rucaslab/mcp";
           headers.Authorization = "Bearer \${WINDMILL_MCP_TOKEN}";
+        };
+
+        grafana = lib.mkIf cfg.mcpServers.grafana.enable {
+          command = "${pkgs.mcp-grafana}/bin/mcp-grafana";
+          env = {
+            GRAFANA_URL = "http://localhost:2342";
+            GRAFANA_SERVICE_ACCOUNT_TOKEN = "\${GRAFANA_MCP_TOKEN}";
+          };
         };
       };
     };

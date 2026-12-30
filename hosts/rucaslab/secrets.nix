@@ -22,6 +22,12 @@ _: {
         owner = "lucas";
         mode = "0600";
       };
+      grafanaMCPToken = {
+        reference = "op://Homelab/Grafana MCP Token/credential";
+        path = "/var/opnix/secrets/grafana-mcp/token";
+        owner = "lucas";
+        mode = "0600";
+      };
       windmillApiToken = {
         reference = "op://Homelab/Windmill API Token/credential";
         path = "/var/opnix/secrets/windmill/token";
