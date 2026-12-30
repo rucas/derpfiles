@@ -24,6 +24,7 @@ jobs:
             os: ubuntu-latest
             config_type: nixosConfigurations
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 180
     steps:
       - name: Maximize Nix disk space
         if: matrix.host == 'rucaslab'
