@@ -17,6 +17,8 @@ keeps the scanner's name as the document's original name.
 A scan whose text is missing or noise, usually because the page is sideways, is
 tagged needs-ocr instead. Tagged scans are left alone until the tag is removed.
 
+A scan that has a real name, from this script or by hand, loses its inbox tag.
+
 The last stdout line is a JSON summary, which Windmill keeps as the job result.
 """
 
@@ -59,6 +61,7 @@ DATE_FORMATS = (
     "%d %b %Y",
 )
 
+INBOX_TAG = "inbox"
 OCR_TAG = {
     "name": "needs-ocr",
     "color": "#D65D0E",
@@ -353,7 +356,7 @@ def main():
         if OCR_TAG["name"] not in {t["name"] for t in d["tags"]}
     ]
 
-    renamed, needs_ocr, skipped, errors = [], [], [], []
+    renamed, needs_ocr, left_inbox, skipped, errors = [], [], [], [], []
 
     def report(bucket, line):
         bucket.append(line)
@@ -399,9 +402,24 @@ def main():
             if not args.dry_run:
                 http_json(url, {"name": new}, token, method="PATCH")
             taken.add(new)
+            scan["name"] = new
             report(renamed, f"{old} -> {new}")
         except (OSError, ValueError, KeyError) as err:
             report(errors, f"{old}: {err!r}")
+
+    for doc in documents:
+        name = doc["name"]
+        if SCAN_NAME_RE.match(name) or not SCAN_NAME_RE.match(doc["originalName"]):
+            continue
+        if INBOX_TAG not in {t["name"] for t in doc["tags"]}:
+            continue
+        try:
+            if not args.dry_run:
+                url = f"{docs_url}/{doc['id']}/tags/{tag_ids[INBOX_TAG]}"
+                http_json(url, token=token, method="DELETE")
+            report(left_inbox, f"{name}: removed {INBOX_TAG} tag")
+        except (OSError, ValueError, KeyError) as err:
+            report(errors, f"{name}: {err!r}")
 
     print(
         json.dumps(
@@ -409,6 +427,7 @@ def main():
                 "dry_run": args.dry_run,
                 "renamed": renamed,
                 "needs_ocr": needs_ocr,
+                "left_inbox": left_inbox,
                 "skipped": skipped,
                 "errors": errors,
             }
