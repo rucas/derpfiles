@@ -2,11 +2,9 @@ name: nix flake check
 "on": push
 jobs:
   check:
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [ubuntu-latest, macos-latest]
-    runs-on: ${{ matrix.os }}
+    # Branch protection requires this exact name.
+    name: check (ubuntu-latest)
+    runs-on: ubuntu-latest
     steps:
       - name: Checkout
         uses: actions/checkout@v7
@@ -19,15 +17,13 @@ jobs:
           logger: pretty
       - name: Install git-crypt
         run: |
-          if [ "$RUNNER_OS" == "Linux" ]; then
-            sudo apt-get -o DPkg::Lock::Timeout=60 update
-            sudo apt-get -o DPkg::Lock::Timeout=60 install -y git-crypt
-          elif [ "$RUNNER_OS" == "macOS" ]; then
-            brew install git-crypt
-          fi
+          sudo apt-get -o DPkg::Lock::Timeout=60 update
+          sudo apt-get -o DPkg::Lock::Timeout=60 install -y git-crypt
       - name: Decrypt secrets
         run: |
           echo "${{ secrets.GIT_CRYPT_KEY }}" | base64 -d > /tmp/git-crypt-key
           git-crypt unlock /tmp/git-crypt-key
           rm /tmp/git-crypt-key
       - run: nix flake check
+      # Determinate Nix would try to build the macOS checks here without --no-build.
+      - run: nix flake check --all-systems --no-build
