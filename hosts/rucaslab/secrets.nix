@@ -16,6 +16,12 @@ _: {
         owner = "lucas";
         mode = "0600";
       };
+      windmillMCPToken = {
+        reference = "op://Homelab/Windmill MCP Token/credential";
+        path = "/var/opnix/secrets/windmill-mcp/token";
+        owner = "lucas";
+        mode = "0600";
+      };
       windmillApiToken = {
         reference = "op://Homelab/Windmill API Token/credential";
         path = "/var/opnix/secrets/windmill/token";
@@ -32,6 +38,13 @@ _: {
       doorCodeSyncHaToken = {
         reference = "op://Homelab/Home Assistant Windmill Token/credential";
         path = "/var/opnix/secrets/windmill/ha_token";
+        owner = "windmill";
+        mode = "0400";
+      };
+      # read by the windmill papra_scan_rename job
+      papraScanRenameToken = {
+        reference = "op://Homelab/Papra Windmill Token/credential";
+        path = "/var/opnix/secrets/windmill/papra_token";
         owner = "windmill";
         mode = "0400";
       };

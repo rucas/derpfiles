@@ -51,6 +51,18 @@ let
         "$@"
     '';
 
+  papraScanRename =
+    let
+      app = pkgs.writers.writePython3Bin "papra-scan-rename-unwrapped" {
+        flakeIgnore = [ "E501" ];
+      } (builtins.readFile ./scripts/papra_scan_rename/rename.py);
+    in
+    pkgs.writeShellScript "papra-scan-rename" ''
+      exec ${app}/bin/papra-scan-rename-unwrapped \
+        --papra-token-file ${config.services.onepassword-secrets.secrets.papraScanRenameToken.path} \
+        "$@"
+    '';
+
   syncScripts = pkgs.runCommand "windmill-scripts" { } ''
     cp -r ${./scripts} $out
   '';
@@ -82,6 +94,7 @@ in
     CATEGORIZER_APP = categorizerApp;
     SYNC_APP = syncApp;
     DOOR_CODE_SYNC = doorCodeSync;
+    PAPRA_SCAN_RENAME = papraScanRename;
   };
 
   systemd.services.windmill-sync = {
