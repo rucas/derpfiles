@@ -24,6 +24,7 @@ jobs:
             os: ubuntu-latest
             config_type: nixosConfigurations
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 180
     steps:
       - name: Maximize Nix disk space
         if: matrix.host == 'rucaslab'
@@ -56,10 +57,6 @@ jobs:
           mkdir -p ~/.ssh
           echo "${{ secrets.AGENIX_KEY }}" > ~/.ssh/agenix
           chmod 600 ~/.ssh/agenix
-      - name: Magic Nix Cache
-        uses: DeterminateSystems/magic-nix-cache-action@v15
-        with:
-          use-flakehub: "disabled"
       - uses: cachix/cachix-action@v17
         with:
           name: derpfiles
