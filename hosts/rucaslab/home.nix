@@ -27,6 +27,7 @@
       nixos.enable = true;
       homeAssistant.enable = true;
       windmill.enable = true;
+      grafana.enable = true;
     };
   };
 
