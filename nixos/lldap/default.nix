@@ -53,7 +53,8 @@ in
     # script reads: a `door-code` user attribute (names allow only
     # `[A-Za-z0-9-]`) that regular users can neither see nor edit (admins and
     # lldap_strict_readonly members still read it), and the `door_access`
-    # group whose members get their code pushed to the lock and Alarmo.
+    # group whose members get their code pushed to the lock and Alarmo. The
+    # `mcp-*` groups say who may use each app through nixos/mcp-gateway.
     lldap-door-code-schema = {
       description = "Ensure lldap door code attribute and group";
       after = [ "lldap.service" ];
@@ -97,10 +98,12 @@ in
           echo "created door-code attribute"
         fi
 
-        if ! jq -e '.data.groups | any(.displayName == "door_access")' <<< "$state" > /dev/null; then
-          gql 'mutation { createGroup(name: "door_access") { id } }'
-          echo "created door_access group"
-        fi
+        for group in door_access mcp-outline mcp-donetick; do
+          if ! jq -e --arg group "$group" '.data.groups | any(.displayName == $group)' <<< "$state" > /dev/null; then
+            gql "mutation { createGroup(name: \"$group\") { id } }"
+            echo "created $group group"
+          fi
+        done
       '';
       environment.LLDAP_LDAP_USER_PASS_FILE = config.age.secrets.lldap_ldap_user_pass.path;
     };

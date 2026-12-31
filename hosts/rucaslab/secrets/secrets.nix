@@ -217,6 +217,16 @@ in
     users.github-actions
     system
   ];
+  "mcp_gateway_env.age".publicKeys = [
+    users.personal-5c-nano
+    users.github-actions
+    system
+  ];
+  "authelia_oidc_mcp_client_secret.age".publicKeys = [
+    users.personal-5c-nano
+    users.github-actions
+    system
+  ];
   "ytzero_oidc_client_secret.age".publicKeys = [
     users.personal-5c-nano
     users.github-actions

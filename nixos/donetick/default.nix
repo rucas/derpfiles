@@ -141,7 +141,11 @@ in
         "postgresql.target"
       ];
 
-      environment.DT_ENV = "selfhosted";
+      environment = {
+        DT_ENV = "selfhosted";
+        # Serves /mcp to holders of a Donetick API token; see nixos/mcp-gateway.
+        DT_MCP_ENABLED = "true";
+      };
 
       serviceConfig = {
         # DT_JWT_SECRET and DT_OAUTH2_CLIENT_SECRET.
