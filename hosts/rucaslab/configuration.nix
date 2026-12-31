@@ -47,6 +47,7 @@
     ../../nixos/searxng
     ../../nixos/crw
     ../../nixos/ytzero
+    ../../nixos/mcp-gateway
     ../../nixos/autoupgrade
 
   ];
@@ -239,6 +240,17 @@
     };
     authelia_oidc_donetick_client_secret = {
       file = ./secrets/authelia_oidc_donetick_client_secret.age;
+      owner = config.services.authelia.instances.rucaslab.user;
+      inherit (config.services.authelia.instances.rucaslab) group;
+    };
+    # Root-owned: systemd reads it before entering the service sandbox. Its
+    # AUTHELIA_CLIENT_SECRET is the plaintext half of the digest below, so they
+    # rotate together.
+    mcp_gateway_env = {
+      file = ./secrets/mcp_gateway_env.age;
+    };
+    authelia_oidc_mcp_client_secret = {
+      file = ./secrets/authelia_oidc_mcp_client_secret.age;
       owner = config.services.authelia.instances.rucaslab.user;
       inherit (config.services.authelia.instances.rucaslab) group;
     };

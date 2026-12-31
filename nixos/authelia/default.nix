@@ -95,34 +95,51 @@
         server.endpoints.authz.forward-auth.implementation = "ForwardAuth";
 
         identity_providers.oidc = {
-          # Donetick has no allowed-groups setting of its own — its group
-          # mapping only picks a role and never refuses anyone — so access is
-          # gated here instead. Outer list is OR, inner is AND.
-          authorization_policies.donetick = {
-            default_policy = "deny";
-            rules = [
-              {
-                policy = "one_factor";
-                subject = [
-                  [ "group:donetick" ]
-                  [ "group:donetick-admin" ]
-                ];
-              }
-            ];
-          };
-          # Same shape for YT Zero, which would otherwise create a profile for
-          # anyone who can sign in.
-          authorization_policies.ytzero = {
-            default_policy = "deny";
-            rules = [
-              {
-                policy = "one_factor";
-                subject = [
-                  [ "group:ytzero" ]
-                  [ "group:ytzero-admin" ]
-                ];
-              }
-            ];
+          authorization_policies = {
+            # Donetick has no allowed-groups setting of its own — its group
+            # mapping only picks a role and never refuses anyone — so access is
+            # gated here instead. Outer list is OR, inner is AND.
+            donetick = {
+              default_policy = "deny";
+              rules = [
+                {
+                  policy = "one_factor";
+                  subject = [
+                    [ "group:donetick" ]
+                    [ "group:donetick-admin" ]
+                  ];
+                }
+              ];
+            };
+            # Same shape for YT Zero, which would otherwise create a profile for
+            # anyone who can sign in.
+            ytzero = {
+              default_policy = "deny";
+              rules = [
+                {
+                  policy = "one_factor";
+                  subject = [
+                    [ "group:ytzero" ]
+                    [ "group:ytzero-admin" ]
+                  ];
+                }
+              ];
+            };
+            # This sign-in opens apps to Claude and ChatGPT over the internet,
+            # so it takes a second factor. Which apps a person then gets is the
+            # gateway's own group check.
+            mcp = {
+              default_policy = "deny";
+              rules = [
+                {
+                  policy = "two_factor";
+                  subject = [
+                    [ "group:mcp-outline" ]
+                    [ "group:mcp-donetick" ]
+                  ];
+                }
+              ];
+            };
           };
           # YT Zero matches profiles on ID token claims only, and Authelia
           # leaves these to the userinfo endpoint by default.
@@ -256,6 +273,25 @@
               response_types = [ "code" ];
               token_endpoint_auth_method = "client_secret_post";
               authorization_policy = "donetick";
+            }
+            {
+              client_id = "mcp";
+              client_name = "MCP gateway";
+              client_secret = "{{ secret \"${config.age.secrets.authelia_oidc_mcp_client_secret.path}\" }}";
+              redirect_uris = [ "https://mcp.rucaslab.com/oauth/authelia/callback" ];
+              scopes = [
+                "openid"
+                "profile"
+                "email"
+              ];
+              grant_types = [ "authorization_code" ];
+              response_types = [ "code" ];
+              token_endpoint_auth_method = "client_secret_post";
+              require_pkce = true;
+              pkce_challenge_method = "S256";
+              # The gateway asks for consent itself, naming Claude or ChatGPT.
+              consent_mode = "implicit";
+              authorization_policy = "mcp";
             }
             {
               client_id = "ytzero";
