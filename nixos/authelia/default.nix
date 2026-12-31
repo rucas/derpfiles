@@ -238,6 +238,9 @@
               redirect_uris = [
                 "https://chores.rucaslab.com/auth/oauth2"
                 "donetick://auth/oauth2"
+                # nixos/mcp-gateway signs in to Donetick for each MCP user the
+                # way the mobile apps do.
+                "https://mcp.rucaslab.com/oauth/donetick/callback"
               ];
               scopes = [
                 "openid"
