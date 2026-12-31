@@ -63,6 +63,32 @@ let
         "$@"
     '';
 
+  # Imports the rename job, so both judge readability by the same rule. A looser
+  # one here would untag scans that the rename job then tags again.
+  papraOcrFix =
+    let
+      app = pkgs.writers.writePython3Bin "papra-ocr-fix-unwrapped" {
+        libraries = [
+          pkgs.python3Packages.img2pdf
+          pkgs.python3Packages.pillow
+        ];
+        flakeIgnore = [ "E501" ];
+      } (builtins.readFile ./scripts/papra_ocr_fix/fix.py);
+      renameModule = pkgs.runCommand "papra-scan-rename-module" { } ''
+        install -D ${./scripts/papra_scan_rename/rename.py} $out/papra_scan_rename.py
+      '';
+      tools = pkgs.lib.makeBinPath [
+        pkgs.poppler-utils
+        pkgs.tesseract
+      ];
+    in
+    pkgs.writeShellScript "papra-ocr-fix" ''
+      export PYTHONPATH=${renameModule} PATH=${tools}:$PATH
+      exec ${app}/bin/papra-ocr-fix-unwrapped \
+        --papra-token-file ${config.services.onepassword-secrets.secrets.papraOcrFixToken.path} \
+        "$@"
+    '';
+
   syncScripts = pkgs.runCommand "windmill-scripts" { } ''
     cp -r ${./scripts} $out
   '';
@@ -95,6 +121,7 @@ in
     SYNC_APP = syncApp;
     DOOR_CODE_SYNC = doorCodeSync;
     PAPRA_SCAN_RENAME = papraScanRename;
+    PAPRA_OCR_FIX = papraOcrFix;
   };
 
   systemd.services.windmill-sync = {
